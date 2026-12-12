@@ -41,7 +41,7 @@
           "code": -32602,
           "message": "param error; The block range is too large. Consider narrowing it down to within 1,000 blocks.",
           "data": {
-            "traceId": "1a269b914bbcc269"
+            "traceId": "1a269c5131286d09"
           }
         }
       }
@@ -60,7 +60,7 @@
           "code": -32012,
           "message": "Method \"debug_traceTransaction\" is not available on this public endpoint.",
           "data": {
-            "traceId": "1a269b9151386b15"
+            "traceId": "1a269c51354418d5"
           }
         }
       }
@@ -79,38 +79,9 @@
           "code": -32012,
           "message": "Method \"debug_traceBlockByNumber\" is not available on this public endpoint.",
           "data": {
-            "traceId": "1a269b91537ced61"
+            "traceId": "1a269c5136d2cc69"
           }
         }
-      }
-    },
-    {
-      "tag": "eth_call-at-33000000",
-      "request": {
-        "method": "eth_call",
-        "params": [
-          {
-            "to": "0x6971878d08a820dcd2ac83a879752788ade4f6c5",
-            "data": "0x59355736000000000000000000000000fa219f1493d5ee63cebc266327e40f0a299d431b"
-          },
-          "0x1f78a40"
-        ]
-      },
-      "response": {
-        "result": "0x0000000000000000000000000000000000000000000000000000000000000000"
-      }
-    },
-    {
-      "tag": "eth_getBalance-at-33000000",
-      "request": {
-        "method": "eth_getBalance",
-        "params": [
-          "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
-          "0x1f78a40"
-        ]
-      },
-      "response": {
-        "result": "0x0"
       }
     }
   ]

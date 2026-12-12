@@ -11,8 +11,8 @@ Boundary evidence for the Pharos Build Gasless bounty (Track 2, SettleProve). Re
 | field | value |
 |---|---|
 | web3_clientVersion (as reported by the RPC endpoint at generation time; the endpoint may be a gateway in front of the node) | portal/1.0.0 |
-| head block when generated | 34485204 |
-| generated (the boundary txs were included earlier: see their blocks below) | 2026-12-12T10:09:18.737Z |
+| head block when generated | 34485794 |
+| generated (the boundary txs were included earlier: see their blocks below) | 2026-12-12T10:21:16.381Z |
 | stamp provenance | LIVE read at generation time |
 | row provenance | LIVE |
 
@@ -168,9 +168,9 @@ Taken by `prove --broadcast` before the first send (block 34483686) and after th
 
 - It does not claim mainnet behaviour, or anything about transactions that are not listed here.
 - "Vault charged = owed" is observed from `lockedBalanceOf` at N-1 and N plus the absence of any registry write among the block's transactions and logs; `debug_trace*` is disabled on the public RPC, so a hidden write cannot be excluded by trace.
-- The decline rows (T2/T5) show what the endpoint's node did when they were included. The sponsored-transaction proposal (https://github.com/PharosNetwork/pharos-proposal/blob/main/proposals/sponsored_transaction.md) says: "A transaction that fails a funding check or payer authorization is invalid and MUST NOT be included in a valid block." We read a sponsor-policy decline as a payer-authorization failure; the proposal does not define the term, so these two rows are a documentation-versus-chain observation, not a defect claim.
+- The decline rows (T2/T5) show what the endpoint's node did when they were included. The sponsored-transaction proposal (https://github.com/PharosNetwork/pharos-proposal/blob/main/proposals/sponsored_transaction.md) says: "A transaction that fails a funding check or payer authorization is invalid and MUST NOT be included in a valid block." We read a sponsor decline as a payer-authorization failure: the proposal defines contract payer authorization as a `willPay` call that succeeds and returns `true`, and says a failed authorization produces no receipt, fee charge or nonce increment. The node instead included T2/T5 with status 0 and charged the sender, so these two rows are a documentation-versus-chain observation on one client version, not a defect claim.
 - Tier VERIFIED on a decline says who paid (the sender's balance equation closed), not why the sponsor did not approve it; the node does not expose the reason.
-- The sponsor and registry function names (willPay, checkPayment, lockedBalanceOf, remainingBudgetWei, granted) are inferred from selectors and live results; no ABI is published.
+- The sponsor and registry function names (willPay, checkPayment, lockedBalanceOf, remainingBudgetWei, granted) are those of the starter kit's published ABI (abi/contracts.json); this repo re-derives each selector from its signature and confirms it against live results. The registry getter maxGasPriceOf is not in that file.
 
 ## Reproduce
 

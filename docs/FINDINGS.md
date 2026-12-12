@@ -12,7 +12,7 @@ node dist/cli.js audit --from-block 34256218 --to-block 34360217 --replay eviden
 node dist/cli.js audit --from-block 34360218 --to-block 34482000 --replay evidence/rpc-cache   # later range
 ```
 
-The stdout of each (with `NO_COLOR=1`) is byte-identical to `evidence/audit-pinned-window.txt` and `evidence/audit-later-range.txt` (`evidence/replay-cmp.txt` records the `cmp`). Drop `--replay evidence/rpc-cache` to re-read the same blocks live from the public endpoint (about 10 minutes for the pinned window: this client throttles itself to 450 requests per 5 minutes, under the 500 the starter kit's `config.atlantic.json` lists as the public limit; https://github.com/code-tsao/pharos-sponsored-tx-challenge-starter-kit).
+The stdout of each (with `NO_COLOR=1`) is byte-identical to `evidence/audit-pinned-window.txt` and `evidence/audit-later-range.txt` (`evidence/replay-cmp.txt` records the `cmp`). Drop `--replay evidence/rpc-cache` to re-read the same blocks live from the public endpoint (at least about 10 minutes for the pinned window (906 requests were recorded; no wall-clock time was kept): this client throttles itself to 450 requests per 5 minutes, under the 500 the starter kit's `config.atlantic.json` lists as the public limit; https://github.com/code-tsao/pharos-sponsored-tx-challenge-starter-kit).
 
 ## Result 1: the vault paid what the receipts say it owed, to the wei (vault book; no registry write seen)
 
@@ -55,5 +55,5 @@ Row 1's count in the footer (`doc-vs-chain rows`) is 1 whenever at least one dec
 
 - Declines emit no log, so `audit` over a range sees them only inside blocks that also hold a `QuotaReserved` (the "0" declines in the two ranges above is a count inside those blocks). `audit --tx <hash>` and `audit --blocks N,M` read any block you name.
 - Tier `VERIFIED` on a decline says who paid (the sender's balance equation closed), not why the sponsor did not approve it: the node does not expose the reason.
-- Function names of the sponsor and registry (`willPay`, `checkPayment`, `lockedBalanceOf`, `remainingBudgetWei`, `granted`) are inferred from selectors and live call results, not from published ABIs; the event topic is derived from its signature.
+- Function names of the sponsor and registry (`willPay`, `checkPayment`, `lockedBalanceOf`, `remainingBudgetWei`, `granted`) follow the human-readable ABIs the starter kit publishes (`abi/contracts.json`, `contracts/ChallengeSponsor.sol` at commit 9e5d8d65); this repo re-derives each selector from its signature and checks it against live call results. The registry getter `maxGasPriceOf` is not in the kit's ABI file.
 - Atlantic Testnet only, one client version (`web3_clientVersion` is stamped in `SUBMISSION_PROOF.md`), one sponsor.
