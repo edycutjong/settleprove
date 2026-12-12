@@ -32,9 +32,12 @@ describe('anchor 1: the EIP known-answer vector', () => {
     expect(await recoverSender(decodeSigned(V.signed_transaction))).toBe(V.sender));
   it('recovers the EOA payer from payer_data', async () =>
     expect(await recoverEoaPayer(decodeSigned(V.signed_transaction), V.sender)).toBe(V.payer));
-  it('builds the same signed bytes from the individual fields (no decoder in the loop)', () => {
-    const d = decodeSigned(V.signed_transaction);
-    const tx: Tx53 = { ...vectorUnsigned(), yParity: d.yParity, r: d.r, s: d.s };
+  it('builds the same signed bytes from the individual fields (r, s, y_parity hard-coded from the published tx)', () => {
+    const tx: Tx53 = {
+      ...vectorUnsigned(), yParity: 1,
+      r: 0x95792930f25103b264d0214d94b1474761e60ac682fcf4fb872025f7fc0464d0n,
+      s: 0x4ada0eb20f64b5be56c19f9c34fcf026079129a9393da5d5171ab398a1d441ebn,
+    };
     expect(encodeSigned(tx)).toBe(V.signed_transaction);
   });
   it('the vector passes the field constraints', () => expect(validateFields(decodeSigned(V.signed_transaction))).toEqual([]));
@@ -71,10 +74,16 @@ describe('EIP test cases 3, 4, 8, 9 (properties of the digests and the decoder)'
     expect(senderDigest({ ...u, payer: '0x0000000000000000000000000000000000000002' })).not.toBe(sd);
     expect(senderDigest({ ...u, payerData: '0x' })).not.toBe(sd);
   });
-  it('domain separation: the payer preimage carries the extra 0x00 byte', () => {
-    expect(senderDigest(u)).not.toBe(payerDigest({ ...u, sender }));
-    const noMagic = keccak256(concat(['0x53', '0xc0']));
-    expect(noMagic).not.toBe(keccak256(concat(['0x53', '0x00', '0xc0'])));
+  it('domain separation: the payer preimage carries the extra 0x00 byte (EIP test case 4)', async () => {
+    const d = decodeSigned(V.signed_transaction);
+    const body = toRlpLocal([rlpInt(d.chainId), sender, rlpInt(d.nonce), rlpInt(d.maxPriorityFeePerGas), rlpInt(d.maxFeePerGas), rlpInt(d.gasLimit)]);
+    const withoutMagic = keccak256(concat(['0x53', body]));
+    expect(payerDigest({ ...u, sender })).not.toBe(withoutMagic);
+    expect(payerDigest({ ...u, sender })).toBe(keccak256(concat(['0x53', '0x00', body])));
+    // the sender's signature (valid over sender_digest) must not recover the sender over payer_digest, and vice versa
+    const { recoverAddress } = await import('viem');
+    const asPayer = await recoverAddress({ hash: payerDigest({ ...u, sender }), signature: { r: `0x${d.r.toString(16).padStart(64, '0')}`, s: `0x${d.s.toString(16).padStart(64, '0')}`, yParity: d.yParity } });
+    expect(asPayer.toLowerCase()).not.toBe(sender);
   });
   it('a payer_data length other than 65 fails EOA authorization', () => {
     expect(() => parseEoaPayerData('0x' + '11'.repeat(64) as Hex)).toThrow(Codec53Error);
@@ -168,7 +177,7 @@ describe('anchor 2: real Atlantic type-0x53 transactions (captured eth_getTransa
   }
 });
 
-describe('audit --tx identity tiers', () => {
+describe('verifyRpcIdentity tiers', () => {
   const j = JSON.parse(readFileSync(new URL('../fixtures/tx-62cbe53c.rpc.json', import.meta.url), 'utf8')).response.result;
   it('VERIFIED when hash and sender re-derive', async () => expect((await verifyRpcIdentity(j)).tier).toBe('VERIFIED'));
   it('UNOBSERVABLE naming the field when the RPC omits a signed field', async () => {
@@ -196,5 +205,60 @@ describe('rlpInt', () => {
     expect(rlpInt(0x100n)).toBe('0x0100');
     expect(rlpInt(1337n)).toBe('0x0539');
     expect(() => rlpInt(-1n)).toThrow();
+  });
+});
+
+describe('field order is pinned by a hand-built preimage with distinct non-zero values', () => {
+  const u: Tx53Unsigned = {
+    chainId: 688689n, nonce: 5n, maxPriorityFeePerGas: 2n, maxFeePerGas: 9n, gasLimit: 77_777n,
+    to: '0x1111111111111111111111111111111111111111', value: 123n, data: '0xdeadbeef',
+    accessList: [{ address: '0x2222222222222222222222222222222222222222', storageKeys: [`0x${'33'.repeat(32)}` as Hex, `0x${'44'.repeat(32)}` as Hex] }],
+    payer: '0x5555555555555555555555555555555555555555', payerData: '0x66',
+  };
+  it('sender_digest = keccak(0x53 || rlp([chain_id, nonce, prio, max_fee, gas, to, value, data, access_list, payer, payer_data]))', () => {
+    const expected = keccak256(concat(['0x53', toRlpLocal([
+      '0x0a8231', '0x05', '0x02', '0x09', '0x012fd1', u.to!, '0x7b', '0xdeadbeef',
+      [[u.accessList[0]!.address, u.accessList[0]!.storageKeys]], u.payer, '0x66'])]));
+    expect(senderDigest(u)).toBe(expected);
+  });
+  it('round-trips with storage keys and a non-empty payer_data through sign / encode / decode', async () => {
+    const key = keccak256(toHex('settleprove-test-only-roundtrip-key')) as Hex;
+    const tx = await signSender(u, key);
+    expect(decodeSigned(encodeSigned(tx))).toEqual(tx);
+  });
+  it('a contract-creation tx (to = null) encodes `to` as the empty string and round-trips', async () => {
+    const key = keccak256(toHex('settleprove-test-only-create-key')) as Hex;
+    const tx = await signSender({ ...u, to: null }, key);
+    const back = decodeSigned(encodeSigned(tx));
+    expect(back.to).toBeNull();
+    const j = { type: '0x53', chainId: '0xa8231', nonce: '0x5', maxPriorityFeePerGas: '0x2', maxFeePerGas: '0x9', gas: '0x12fd1', to: null, value: '0x7b',
+      input: '0xdeadbeef', accessList: [{ address: u.accessList[0]!.address, storageKeys: u.accessList[0]!.storageKeys }], payer: u.payer, payerData: '0x66',
+      v: tx.yParity === 1 ? '0x1' : '0x0', r: `0x${tx.r.toString(16)}`, s: `0x${tx.s.toString(16)}`, hash: txHash(tx) };
+    const id = await verifyRpcIdentity({ ...j, from: await recoverSender(tx) });
+    expect(id.tier).toBe('VERIFIED');
+    expect(id.constraintViolations).toEqual([]);
+  });
+  it('VERIFIED is identity-only: constraint violations are reported beside it, never hidden', async () => {
+    const key = keccak256(toHex('settleprove-test-only-bounds-key')) as Hex;
+    const txNoAl = await signSender({ ...u, nonce: 1n << 64n, accessList: [] }, key);
+    const j2 = { type: '0x53', chainId: '0xa8231', nonce: `0x${(1n << 64n).toString(16)}`, maxPriorityFeePerGas: '0x2', maxFeePerGas: '0x9', gas: '0x12fd1', to: u.to,
+      value: '0x7b', input: '0xdeadbeef', accessList: [], payer: u.payer, payerData: '0x66', v: txNoAl.yParity === 1 ? '0x1' : '0x0', r: `0x${txNoAl.r.toString(16)}`, s: `0x${txNoAl.s.toString(16)}`, hash: txHash(txNoAl), from: await recoverSender(txNoAl) };
+    const id = await verifyRpcIdentity(j2);
+    expect(id.tier).toBe('VERIFIED');
+    expect(id.constraintViolations).toContain('nonce outside unsigned 64-bit bounds');
+  });
+  it('reports a missing hash/from as omitted, not as a mismatch; malformed quantities are UNOBSERVABLE', async () => {
+    const j = JSON.parse(readFileSync(new URL('../fixtures/tx-62cbe53c.rpc.json', import.meta.url), 'utf8')).response.result;
+    const { hash: _h, ...noHash } = j;
+    const r = await verifyRpcIdentity(noHash);
+    expect(r.tier).toBe('UNOBSERVABLE');
+    expect(r.hashMatches).toBeNull();
+    expect(r.reason).toMatch(/omitted hash/);
+    const bad = await verifyRpcIdentity({ ...j, nonce: '10' });
+    expect(bad.tier).toBe('UNOBSERVABLE');
+    expect(bad.reason).toMatch(/nonce: not a minimal 0x-hex quantity/);
+  });
+  it('decodeSigned rejects non-hex input with a Codec53Error', () => {
+    expect(() => decodeSigned('0x53zz' as Hex)).toThrow(Codec53Error);
   });
 });

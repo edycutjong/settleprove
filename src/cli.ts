@@ -9,8 +9,9 @@ const PLANNED = ['audit', 'size', 'prove'] as const;
 function main(argv: string[]): number {
   const [cmd] = argv;
   if (cmd === undefined || cmd === '--help' || cmd === '-h') {
-    console.log('settleprove - read-only fee-attribution reconciler for Pharos type-0x53 sponsored transactions\n');
-    console.log('commands: ' + PLANNED.join(' | ') + '  (not implemented in this build yet)');
+    const out = cmd === undefined ? console.error : console.log;
+    out('settleprove - read-only fee-attribution reconciler for Pharos type-0x53 sponsored transactions\n');
+    out('commands: ' + PLANNED.join(' | ') + '  (not implemented in this build yet)');
     return cmd === undefined ? 2 : 0;
   }
   if (cmd === '--version' || cmd === '-v') {

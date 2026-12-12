@@ -6,8 +6,11 @@
 import { keccak256, toHex, slice } from 'viem';
 import type { Hex } from 'viem';
 
-export const PAYMENT_CONTEXT =
-  '(uint256 chainId,address sender,uint64 nonce,uint64 gasLimit,uint256 maxFeePerGas,uint256 effectivePriorityFeePerGas,(address to,uint256 value,bytes data)[] calls,bytes payerData)';
+/**
+ * PaymentContext as the deployed ChallengeSponsor / the starter kit's ISponsor declare it. The EIP text names
+ * field 6 `maxPriorityFeePerGas` where the kit says `effectivePriorityFeePerGas`; parameter names are not part
+ * of a selector, so both give willPay = 0x1e0cf379 (asserted in test/abi.test.ts).
+ */
 const PAYMENT_CONTEXT_TYPES = '(uint256,address,uint64,uint64,uint256,uint256,(address,uint256,bytes)[],bytes)';
 
 export const sigTopic = (signature: string): Hex => keccak256(toHex(signature));
@@ -45,7 +48,11 @@ export const SELECTORS = {
   ping: sigSelector(SIGNATURES.ping),
 } as const;
 
-/** ChallengeSponsor `Decision` enum order, from the kit's contracts/ChallengeSponsor.sol at 9e5d8d65. */
+/**
+ * ChallengeSponsor `Decision` enum order, read from the kit's contracts/ChallengeSponsor.sol at 9e5d8d65 (a
+ * source outside this repo). The live `checkPayment` results in evidence/kill-tests.json (abiFacts.checkPayment)
+ * confirm indices 0, 5, 6, 7, 8 (Approved, WrongTarget, NonZeroValue, WrongSelector, GasLimitTooHigh).
+ */
 export const DECISIONS = [
   'Approved', 'Paused', 'WrongChain', 'SenderMismatch', 'NotSingleCall',
   'WrongTarget', 'NonZeroValue', 'WrongSelector', 'GasLimitTooHigh', 'InsufficientBudget',

@@ -5,6 +5,7 @@
  * anchored by test/codec53.test.ts to (1) the EIP's published known-answer vector and (2) real
  * Atlantic transactions whose hash this encoder reproduces. No code is taken from the starter kit.
  * Only primitives are imported from viem (RLP, keccak256, secp256k1 sign/recover).
+ * Decoding is shape-strict; value constraints live in `validateFields` (see decodeSigned).
  */
 import { fromRlp, keccak256, toRlp, concat, hexToBytes, bytesToHex, recoverAddress } from 'viem';
 import { sign } from 'viem/accounts';
@@ -130,9 +131,19 @@ function strictInt(v: unknown, what: string): bigint {
   return b.length === 0 ? 0n : BigInt(h);
 }
 
-/** Strict decoder: wrong type byte, not exactly 14 fields, ill-typed field or non-canonical RLP all throw. */
+/**
+ * Strict SHAPE decoder: wrong type byte, not exactly 14 fields, ill-typed field, a payer that is not 20
+ * bytes or non-canonical RLP all throw. VALUE constraints (unsigned 64-bit bounds, fee ordering, zero
+ * payer, signature range / low-s) are deliberately NOT enforced here: call `validateFields` for those,
+ * and `parseEoaPayerData` for the EOA payer_data length (it depends on the payer's code, i.e. chain state).
+ */
 export function decodeSigned(raw: Hex): Tx53 {
-  const bytes = hexToBytes(raw);
+  let bytes: Uint8Array;
+  try {
+    bytes = hexToBytes(raw);
+  } catch (e) {
+    throw new Codec53Error(`not valid hex: ${(e as Error).message}`);
+  }
   if (bytes.length === 0 || bytes[0] !== TX_TYPE) throw new Codec53Error('not a type-0x53 payload (first byte is not 0x53)');
   let list: unknown;
   try {
@@ -295,21 +306,27 @@ export function missingRpcFields(j: RpcTx53): string[] {
   return missing;
 }
 
-/** Rebuild the signed payload from an RPC transaction object. Throws if a signed field is absent. */
+const QTY = /^0x(0|[1-9a-f][0-9a-f]*)$/i;
+function qty(v: unknown, what: string): bigint {
+  if (typeof v !== 'string' || !QTY.test(v)) throw new Codec53Error(`${what}: not a minimal 0x-hex quantity (${String(v)})`);
+  return BigInt(v);
+}
+
+/** Rebuild the signed payload from an RPC transaction object. Throws if a signed field is absent or malformed. */
 export function fromRpcTx(j: RpcTx53): Tx53 {
   if (j.type !== undefined && j.type.toLowerCase() !== '0x53') throw new Codec53Error(`not a 0x53 tx (type ${j.type})`);
   const missing = missingRpcFields(j);
   if (missing.length) throw new Codec53Error(`RPC object omits signed field(s): ${missing.join(', ')}`);
-  const yp = BigInt(j.v as string);
+  const yp = qty(j.v, 'v');
   if (yp !== 0n && yp !== 1n) throw new Codec53Error(`v is not a y-parity bit: ${j.v}`);
   return {
-    chainId: BigInt(j.chainId as string),
-    nonce: BigInt(j.nonce as string),
-    maxPriorityFeePerGas: BigInt(j.maxPriorityFeePerGas as string),
-    maxFeePerGas: BigInt(j.maxFeePerGas as string),
-    gasLimit: BigInt(j.gas as string),
+    chainId: qty(j.chainId, 'chainId'),
+    nonce: qty(j.nonce, 'nonce'),
+    maxPriorityFeePerGas: qty(j.maxPriorityFeePerGas, 'maxPriorityFeePerGas'),
+    maxFeePerGas: qty(j.maxFeePerGas, 'maxFeePerGas'),
+    gasLimit: qty(j.gas, 'gas'),
     to: j.to ? (j.to.toLowerCase() as Address) : null,
-    value: BigInt(j.value as string),
+    value: qty(j.value, 'value'),
     data: (j.input as Hex),
     accessList: (j.accessList as NonNullable<RpcTx53['accessList']>).map((i) => ({
       address: i.address.toLowerCase() as Address,
@@ -318,8 +335,8 @@ export function fromRpcTx(j: RpcTx53): Tx53 {
     payer: (j.payer as string).toLowerCase() as Address,
     payerData: j.payerData as Hex,
     yParity: Number(yp) as 0 | 1,
-    r: BigInt(j.r as string),
-    s: BigInt(j.s as string),
+    r: qty(j.r, 'r'),
+    s: qty(j.s, 's'),
   };
 }
 
@@ -330,6 +347,12 @@ export interface IdentityResult {
   recoveredSender: Address | null;
   hashMatches: boolean | null;
   senderMatches: boolean | null;
+  /**
+   * EIP field-constraint violations of the re-derived payload (`validateFields`). VERIFIED means ONLY
+   * "the hash and the sender re-derive from the RPC's own field values"; it does not mean the transaction
+   * satisfies the EIP's value constraints, which is what this list reports.
+   */
+  constraintViolations: string[];
   /** why the tier is UNOBSERVABLE (names the field when the RPC omitted one) */
   reason?: string;
 }
@@ -342,14 +365,14 @@ export interface IdentityResult {
 export async function verifyRpcIdentity(j: RpcTx53): Promise<IdentityResult> {
   const missing = missingRpcFields(j);
   if (missing.length) {
-    return { tier: 'UNOBSERVABLE', computedHash: null, recoveredSender: null, hashMatches: null, senderMatches: null,
+    return { tier: 'UNOBSERVABLE', computedHash: null, recoveredSender: null, hashMatches: null, senderMatches: null, constraintViolations: [],
       reason: `RPC omits signed field(s): ${missing.join(', ')}` };
   }
   let tx: Tx53;
   try {
     tx = fromRpcTx(j);
   } catch (e) {
-    return { tier: 'UNOBSERVABLE', computedHash: null, recoveredSender: null, hashMatches: null, senderMatches: null,
+    return { tier: 'UNOBSERVABLE', computedHash: null, recoveredSender: null, hashMatches: null, senderMatches: null, constraintViolations: [],
       reason: (e as Error).message };
   }
   const computedHash = txHash(tx);
@@ -362,12 +385,19 @@ export async function verifyRpcIdentity(j: RpcTx53): Promise<IdentityResult> {
   const hashMatches = j.hash ? computedHash.toLowerCase() === j.hash.toLowerCase() : null;
   const senderMatches = j.from && recoveredSender ? recoveredSender === j.from.toLowerCase() : null;
   const ok = hashMatches === true && senderMatches === true;
+  let reason: string | undefined;
+  if (!ok) {
+    reason = hashMatches === null || senderMatches === null
+      ? `RPC omitted ${[hashMatches === null ? 'hash' : '', senderMatches === null ? 'from (or the signature is unrecoverable)' : ''].filter(Boolean).join(' and ')}, so nothing can be compared`
+      : 'the re-derived hash or sender differs from what the RPC reports (a signed field may be normalized by the RPC; which one cannot be told from the response alone)';
+  }
   return {
     tier: ok ? 'VERIFIED' : 'UNOBSERVABLE',
     computedHash,
     recoveredSender,
     hashMatches,
     senderMatches,
-    ...(ok ? {} : { reason: 'the re-derived hash or sender differs from what the RPC reports (a signed field may be normalized by the RPC, which of them cannot be told from the response alone)' }),
+    constraintViolations: validateFields(tx),
+    ...(reason ? { reason } : {}),
   };
 }

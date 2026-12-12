@@ -11,7 +11,14 @@ describe('selectors and topics are re-derived from signatures', () => {
     expect(QUOTA_RESERVED_TOPIC.startsWith('0x4efe7c07')).toBe(true);
   });
   it('willPay selector is the 0x1e0cf379 the EIP fixes', () => expect(SELECTORS.willPay).toBe('0x1e0cf379'));
-  it('selectors match the values read from the deployed bytecode / probe docs', () => {
+  it('selectors match the values actually sent to the chain in evidence/kill-tests-raw.jsonl', () => {
+    const raw = readFileSync(new URL('../evidence/kill-tests-raw.jsonl', import.meta.url), 'utf8');
+    for (const sel of [SELECTORS.lockedBalanceOf, SELECTORS.maxGasPriceOf, SELECTORS.granted, SELECTORS.remainingBudgetWei, SELECTORS.registry, SELECTORS.allowedTarget, SELECTORS.maxGasLimitPerTx]) {
+      expect(raw.includes(`"data":"${sel}`)).toBe(true);
+    }
+    expect(raw.includes(`"data":"${SELECTORS.checkPayment}`)).toBe(true);
+  });
+  it('selectors match the fixed values', () => {
     expect(SELECTORS.lockedBalanceOf).toBe('0x59355736');
     expect(SELECTORS.maxGasPriceOf).toBe('0xf96f3820');
     expect(SELECTORS.granted).toBe('0x85aa6e09');

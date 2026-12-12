@@ -1,8 +1,8 @@
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
-import { Rpc, RpcError, ReplayMiss, UnpinnedRequest, canonicalJson, requestKey } from '../src/rpc.js';
+import { Rpc, RpcError, ReplayMiss, UnpinnedRequest, canonicalJson, isMoving, requestKey } from '../src/rpc.js';
 
 function fakeFetch(handler: (body: { method: string; params: unknown[]; id: number }) => { status?: number; json?: unknown }) {
   const calls: { method: string; params: unknown[] }[] = [];
@@ -89,5 +89,77 @@ describe('Rpc', () => {
     await r.call('eth_chainId'); // third must wait for the first stamp to age out
     expect(waits.length).toBeGreaterThan(0);
     expect(t).toBeGreaterThanOrEqual(1000);
+  });
+});
+
+describe('Rpc: what may be cached', () => {
+  it('head-dependent methods and omitted block parameters count as moving', () => {
+    expect(isMoving('eth_blockNumber', [])).toBe(true);
+    expect(isMoving('eth_gasPrice', [])).toBe(true);
+    expect(isMoving('eth_getBalance', ['0xabc'])).toBe(true); // block omitted = latest
+    expect(isMoving('eth_call', [{ to: '0x1' }])).toBe(true);
+    expect(isMoving('eth_getBalance', ['0xabc', '0x10'])).toBe(false);
+    expect(isMoving('eth_getLogs', [{ fromBlock: '0x1', toBlock: '0x2' }])).toBe(false);
+    expect(isMoving('eth_getLogs', [{ fromBlock: '0x1', toBlock: 'latest' }])).toBe(true);
+  });
+  it('refuses an implicit-latest state read when caching (never freezes a moving answer)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sp-rpc-'));
+    const { f, calls } = fakeFetch(() => ({}));
+    const r = new Rpc({ cacheDir: dir, fetchImpl: f, sleep: noSleep });
+    await expect(r.call('eth_getBalance', ['0xabc'])).rejects.toBeInstanceOf(UnpinnedRequest);
+    await expect(r.call('eth_blockNumber')).rejects.toBeInstanceOf(UnpinnedRequest);
+    expect(calls.length).toBe(0);
+  });
+  it('does not cache a null tx/receipt (not seen yet) or a transient JSON-RPC error', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sp-rpc-'));
+    let mode: 'null' | 'rate' = 'null';
+    const { f, calls } = fakeFetch((b) => mode === 'null'
+      ? { json: { jsonrpc: '2.0', id: b.id, result: null } }
+      : { json: { jsonrpc: '2.0', id: b.id, error: { code: -32005, message: 'rate limited' } } });
+    const r = new Rpc({ cacheDir: dir, fetchImpl: f, sleep: noSleep });
+    expect(await r.call('eth_getTransactionByHash', ['0xaa'])).toBeNull();
+    expect(await r.call('eth_getTransactionByHash', ['0xaa'])).toBeNull();
+    expect(calls.length).toBe(2); // asked twice: nothing was cached
+    mode = 'rate';
+    await expect(r.call('eth_getBalance', ['0xabc', '0x10'])).rejects.toMatchObject({ code: -32005 });
+    await expect(r.call('eth_getBalance', ['0xabc', '0x10'])).rejects.toMatchObject({ code: -32005 });
+    expect(calls.length).toBe(4);
+    expect(() => readFileSync(join(dir, 'requests.jsonl'))).toThrow();
+  });
+  it('coalesces concurrent identical calls into one live request', async () => {
+    const { f, calls } = fakeFetch(() => ({}));
+    const r = new Rpc({ fetchImpl: f, sleep: noSleep });
+    const [a, b] = await Promise.all([r.call('eth_chainId'), r.call('eth_chainId')]);
+    expect([a, b]).toEqual(['0x1', '0x1']);
+    expect(calls.length).toBe(1);
+  });
+  it('skips a truncated trailing cache line in record mode, refuses it in replay', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sp-rpc-'));
+    const { f } = fakeFetch(() => ({}));
+    await new Rpc({ cacheDir: dir, fetchImpl: f, sleep: noSleep }).call('eth_getBalance', ['0xabc', '0x10']);
+    appendFileSync(join(dir, 'requests.jsonl'), '{"key":"abc","meth');
+    expect(() => new Rpc({ cacheDir: dir, fetchImpl: f })).not.toThrow();
+    expect(() => new Rpc({ cacheDir: dir, replay: true })).toThrow(/corrupt cache line/);
+  });
+});
+
+describe('Rpc: retry policy', () => {
+  it('retries HTTP 5xx and a network exception, then succeeds', async () => {
+    let n = 0;
+    const f = (async (_u: unknown, init: { body: string }) => {
+      n++;
+      if (n === 1) return { status: 503, text: async () => 'busy' };
+      if (n === 2) throw new Error('ECONNRESET');
+      return { status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: JSON.parse(init.body).id, result: '0x7' }) };
+    }) as unknown as typeof fetch;
+    const r = new Rpc({ fetchImpl: f, sleep: noSleep });
+    expect(await r.call('eth_chainId')).toBe('0x7');
+    expect(r.stats.retries).toBe(2);
+  });
+  it('does not retry a non-JSON 4xx body (a misconfigured endpoint), and says so', async () => {
+    let n = 0;
+    const f = (async () => { n++; return { status: 403, text: async () => '<html>forbidden</html>' }; }) as unknown as typeof fetch;
+    await expect(new Rpc({ fetchImpl: f, sleep: noSleep }).call('eth_chainId')).rejects.toThrow(/non-JSON response \(HTTP 403\)/);
+    expect(n).toBe(1);
   });
 });

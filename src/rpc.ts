@@ -21,6 +21,8 @@ export class RpcError extends Error {
   }
 }
 
+class NonRetryable extends Error {}
+
 export class ReplayMiss extends Error {
   constructor(public readonly misses: { method: string; params: unknown[] }[]) {
     super(`replay miss: ${misses.length} request(s) not in the cache (replay fails closed, no live fallback)`);
@@ -30,7 +32,7 @@ export class ReplayMiss extends Error {
 
 export class UnpinnedRequest extends Error {
   constructor(method: string) {
-    super(`${method}: params contain a moving block tag (latest/pending/safe/finalized); it cannot be cached or replayed`);
+    super(`${method}: the answer depends on the current head (moving tag, omitted block parameter or head-dependent method); it cannot be cached or replayed`);
     this.name = 'UnpinnedRequest';
   }
 }
@@ -43,6 +45,8 @@ export interface RpcOptions {
   maxRequests?: number;
   windowMs?: number;
   maxRetries?: number;
+  /** per-request abort timeout in ms (default 30000) */
+  timeoutMs?: number;
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -56,11 +60,41 @@ export interface RpcStats {
 
 const MOVING_TAGS = new Set(['latest', 'pending', 'safe', 'finalized', 'earliest']);
 
+/** Methods whose answer depends on the current head no matter what the params say. */
+const HEAD_DEPENDENT = new Set([
+  'eth_blockNumber', 'eth_gasPrice', 'eth_maxPriorityFeePerGas', 'eth_feeHistory', 'eth_syncing',
+  'eth_blobBaseFee', 'net_peerCount', 'web3_clientVersion',
+]);
+
+/** Index of the block parameter for state-reading methods; omitting it means "latest". */
+const BLOCK_PARAM_INDEX: Record<string, number> = {
+  eth_getBalance: 1, eth_getCode: 1, eth_getTransactionCount: 1, eth_getStorageAt: 2, eth_call: 1, eth_estimateGas: 1,
+  eth_getBlockByNumber: 0,
+};
+
 function hasMovingTag(v: unknown): boolean {
   if (typeof v === 'string') return MOVING_TAGS.has(v);
   if (Array.isArray(v)) return v.some(hasMovingTag);
   if (v && typeof v === 'object') return Object.values(v).some(hasMovingTag);
   return false;
+}
+
+/** True when the request's answer can change with the head, so it can be neither cached nor replayed. */
+export function isMoving(method: string, params: unknown[]): boolean {
+  if (HEAD_DEPENDENT.has(method)) return true;
+  const i = BLOCK_PARAM_INDEX[method];
+  if (i !== undefined && params[i] === undefined) return true;
+  return hasMovingTag(params);
+}
+
+/** A result that may legitimately change later (a tx or block not seen yet) is never cached. */
+function isTransientNull(method: string, result: unknown): boolean {
+  return result === null && ['eth_getTransactionByHash', 'eth_getTransactionReceipt', 'eth_getBlockByNumber', 'eth_getBlockByHash'].includes(method);
+}
+
+/** Only deterministic reverts are cached; rate-limit / header-not-found style errors are not. */
+function isDeterministicError(e: { code: number; message: string }): boolean {
+  return e.code === 3 || /execution reverted/i.test(e.message);
 }
 
 /** Canonical JSON: object keys sorted, so the cache key does not depend on key order. */
@@ -99,6 +133,8 @@ export class Rpc {
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly now: () => number;
   private nextId = 1;
+  private readonly inflight = new Map<string, Promise<unknown>>();
+  private readonly timeoutMs: number;
 
   constructor(opts: RpcOptions = {}) {
     this.url = opts.url ?? process.env.PHAROS_RPC_URL ?? DEFAULT_RPC_URL;
@@ -106,6 +142,7 @@ export class Rpc {
     this.max = opts.maxRequests ?? 450;
     this.windowMs = opts.windowMs ?? PUBLIC_RPC_LIMIT.windowMs;
     this.maxRetries = opts.maxRetries ?? 4;
+    this.timeoutMs = opts.timeoutMs ?? 30_000;
     this.fetchImpl = opts.fetchImpl ?? fetch;
     this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     this.now = opts.now ?? Date.now;
@@ -113,11 +150,17 @@ export class Rpc {
       this.cacheFile = join(opts.cacheDir, 'requests.jsonl');
       if (!this.replay) mkdirSync(opts.cacheDir, { recursive: true });
       if (existsSync(this.cacheFile)) {
-        for (const line of readFileSync(this.cacheFile, 'utf8').split('\n')) {
-          if (!line.trim()) continue;
-          const c = JSON.parse(line) as CacheLine;
-          this.cache.set(c.key, c);
-        }
+        const lines = readFileSync(this.cacheFile, 'utf8').split('\n');
+        lines.forEach((line, i) => {
+          if (!line.trim()) return;
+          try {
+            const c = JSON.parse(line) as CacheLine;
+            this.cache.set(c.key, c);
+          } catch {
+            // a crash mid-append can truncate only the LAST line; record mode skips it, replay refuses
+            if (this.replay || i < lines.length - 2) throw new Error(`corrupt cache line ${i + 1} in ${this.cacheFile}`);
+          }
+        });
       } else if (this.replay) {
         throw new Error(`replay cache not found: ${this.cacheFile}`);
       }
@@ -128,10 +171,22 @@ export class Rpc {
 
   /** JSON-RPC call returning `result`; throws RpcError on a JSON-RPC error object. */
   async call<T = unknown>(method: string, params: unknown[] = [], opts: { unpinned?: boolean } = {}): Promise<T> {
-    const moving = hasMovingTag(params);
+    const key = requestKey(method, params);
+    const pending = this.inflight.get(key);
+    if (pending) return pending as Promise<T>;
+    const p = this.callOnce<T>(method, params, opts, key);
+    this.inflight.set(key, p);
+    try {
+      return await p;
+    } finally {
+      this.inflight.delete(key);
+    }
+  }
+
+  private async callOnce<T>(method: string, params: unknown[], opts: { unpinned?: boolean }, key: string): Promise<T> {
+    const moving = isMoving(method, params);
     if (moving && !opts.unpinned && (this.cacheFile || this.replay)) throw new UnpinnedRequest(method);
     const cacheable = !moving && !opts.unpinned && this.cacheFile !== undefined;
-    const key = requestKey(method, params);
     if (cacheable) {
       const hit = this.cache.get(key);
       if (hit) {
@@ -144,7 +199,8 @@ export class Rpc {
       throw new ReplayMiss([{ method, params }]);
     }
     const response = await this.live(method, params);
-    if (cacheable) {
+    const storable = response.error ? isDeterministicError(response.error) : !isTransientNull(method, response.result);
+    if (cacheable && storable) {
       const line: CacheLine = { key, method, params, response };
       this.cache.set(key, line);
       appendFileSync(this.cacheFile!, JSON.stringify(line) + '\n');
@@ -172,7 +228,7 @@ export class Rpc {
       await this.throttle();
       this.stats.liveRequests++;
       try {
-        const res = await this.fetchImpl(this.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body });
+        const res = await this.fetchImpl(this.url, { method: 'POST', headers: { 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(this.timeoutMs) });
         if (res.status === 429 || res.status >= 500) {
           lastErr = new Error(`HTTP ${res.status}`);
         } else {
@@ -181,12 +237,16 @@ export class Rpc {
           try {
             json = JSON.parse(text);
           } catch {
-            throw new Error(`non-JSON response (HTTP ${res.status}): ${text.slice(0, 120)}`);
+            // a non-JSON body on a 4xx is a configuration problem, not a transient one: do not hammer the endpoint
+            const err = new Error(`non-JSON response (HTTP ${res.status}): ${text.slice(0, 120)}`);
+            if (res.status >= 400) throw new NonRetryable(err.message);
+            throw err;
           }
           if (json.error === undefined && json.result === undefined) throw new Error('JSON-RPC response has neither result nor error');
           return json.error ? { error: json.error } : { result: json.result };
         }
       } catch (e) {
+        if (e instanceof NonRetryable) throw new Error(`${method}: ${e.message}`);
         lastErr = e;
       }
       if (attempt < this.maxRetries) {
