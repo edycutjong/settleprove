@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { explainRow, runTxAudit, EXPLORER_TX } from '../txmode.js';
+import { explainRow, pairLine, reservationPair, runTxAudit, EXPLORER_TX } from '../txmode.js';
 import type { Rpc } from '../rpc.js';
 import type { Hex } from '../types.js';
 import { groupWei, sameAddr } from '../util.js';
@@ -53,15 +53,17 @@ export async function renderProof(dir: string, rpc: Rpc, stamp: ProofStamp): Pro
   const misses = [...new Set([...verify.misses, ...txa.misses])];
   const auditBy = new Map(txa.audits.map((a) => [a.hash.toLowerCase(), a]));
   const L: string[] = [];
+  const pair = reservationPair(txa.audits);
   const push = (...x: string[]): void => { L.push(...x); };
 
   push('# SUBMISSION_PROOF', '',
     'Boundary evidence for the Pharos Build Gasless bounty (Track 2, SettleProve). Rendered by `node dist/cli.js prove --proof evidence`; every row below is re-read from the chain and re-classified by the same engine as `audit` (hash and sender re-derived from the RPC\'s own fields). The explorer links are convenience permalinks (a client-rendered page): the evidence is the RPC response, retained in `evidence/rpc-cache/` and replayable offline.', '',
+    '@@HEADLINE@@',
     '## Stamp', '',
     '| field | value |', '|---|---|',
-    `| web3_clientVersion | ${cell(stamp.clientVersion)} |`,
+    `| web3_clientVersion (as reported by the RPC endpoint at generation time; the endpoint may be a gateway in front of the node) | ${cell(stamp.clientVersion)} |`,
     `| head block when generated | ${stamp.head} |`,
-    `| generated | ${stamp.generated} |`,
+    `| generated (the boundary txs were included earlier: see their blocks below) | ${stamp.generated} |`,
     `| stamp provenance | ${stamp.stampProvenance} |`,
     `| row provenance | ${stamp.rowsProvenance} |`,
     '', '_Everything below this table is byte-identical between a LIVE render and a REPLAY render; only the stamp rows differ._', '',
@@ -71,22 +73,24 @@ export async function renderProof(dir: string, rpc: Rpc, stamp: ProofStamp): Pro
     `| target (reference app) | \`${plan.reference}\` |`,
     `| account A | \`${ledger.accounts.A}\` |`,
     `| account B (the control) | \`${ledger.accounts.B}\` |`,
-    `| plan.json sha256 (frozen before the first send) | \`${planSha}\` ${planSha === ledger.planSha256 ? '(matches the send ledger)' : '(DOES NOT match the send ledger)'} |`,
+    `| plan.json sha256 (frozen before the first send: see the gate below) | \`${planSha}\` ${planSha === ledger.planSha256 ? '(matches the send ledger)' : '(DOES NOT match the send ledger)'} |`,
     `| plan frozen at | ${plan.frozenAt} |`,
     '');
 
+  const headIdx = L.indexOf('@@HEADLINE@@');
+  L.splice(headIdx, 1, ...(pair ? ['## Headline', '', `**${pairLine(pair)}** Both transactions are in the table below; \`audit --tx\` prints the same pair for any two hashes you give it, and \`size\` is the command that picks the smaller sizing.`, ''] : []));
   push('## Gates', '', '| gate | result | detail |', '|---|---|---|');
   for (const g of verify.gates) push(`| ${cell(g.name)} | ${g.ok ? 'PASS' : 'FAIL'} | ${cell(g.detail)} |`);
   push('');
 
   push('## Transactions', '',
-    '| id | acct | call | verdict (expected) | block | tier | identity | reserved wei | fee obligation wei | sender charge wei | tx |', '|---|---|---|---|---|---|---|---|---|---|---|');
+    '| id | acct | call | verdict | as planned | block | tier / identity | reserved wei | fee obligation wei | sender charge wei | tx |', '|---|---|---|---|---|---|---|---|---|---|---|');
   for (const s of sent) {
     const pr = planById.get(s.id.replace("'", ''));
     const a = auditBy.get((s.hash as string).toLowerCase());
     const r = a?.row ?? null;
     const vr = verify.rows.find((x) => x.id === s.id);
-    push(`| ${s.id} | ${s.account} | ${cell(pr?.label ?? 'n/a')} | ${r?.verdict ?? vr?.observed ?? 'n/a'} (${cell(pr?.expect ?? 'n/a')}) | ${s.blockNumber ?? 'n/a'} | ${r?.tier ?? 'n/a'} | ${a?.identity?.tier ?? 'n/a'} | ${wei(r?.reservedWei)} | ${wei(r?.feeObligationWei)} | ${wei(r?.senderChargeWei)} | [\`${(s.hash as string).slice(0, 12)}\`](${EXPLORER_TX}${s.hash}) |`);
+    push(`| ${s.id} | ${s.account} | ${cell(pr?.label ?? 'n/a')} | ${r?.verdict ?? vr?.observed ?? 'n/a'} | ${vr?.ok ? 'yes' : 'NO'} | ${s.blockNumber ?? 'n/a'} | ${r?.tier ?? 'n/a'} / ${a?.identity?.tier ?? 'n/a'} | ${wei(r?.reservedWei)} | ${wei(r?.feeObligationWei)} | ${wei(r?.senderChargeWei)} | [\`${(s.hash as string).slice(0, 12)}\`](${EXPLORER_TX}${s.hash}) |`);
   }
   push('', 'Full hashes:', '');
   for (const s of sent) push(`- ${s.id}: \`${s.hash}\``);
@@ -132,9 +136,11 @@ export async function renderProof(dir: string, rpc: Rpc, stamp: ProofStamp): Pro
   checks.push(`- Quota: ${ledger.sends.filter((s) => s.state === 'included').length} included txs, ${ledger.sends.filter((s) => s.state !== 'included').length} not included; account C ${cUntouched === null ? 'not compared (no C snapshot)' : cUntouched ? 'untouched (nonce, balance and budget identical before and after)' : '**CHANGED between the snapshots**'}.`);
   push(...checks, '');
   push('### What this file does not claim', '',
-    '- It does not claim the sponsor\'s function names (read from selectors; labelled inferred in the docs), mainnet behaviour, or anything about transactions that are not listed here.',
+    '- It does not claim mainnet behaviour, or anything about transactions that are not listed here.',
     '- "Vault charged = owed" is observed from `lockedBalanceOf` at N-1 and N plus the absence of any registry write among the block\'s transactions and logs; `debug_trace*` is disabled on the public RPC, so a hidden write cannot be excluded by trace.',
-    '- The decline rows (T2/T5) show what this node did on the stamped client version; the bundled EIP text says declines must not be included, so those two rows are a documentation-vs-chain observation, not a defect claim.',
+    '- The decline rows (T2/T5) show what the endpoint\'s node did when they were included. The sponsored-transaction proposal (https://github.com/PharosNetwork/pharos-proposal/blob/main/proposals/sponsored_transaction.md) says: "A transaction that fails a funding check or payer authorization is invalid and MUST NOT be included in a valid block." We read a sponsor-policy decline as a payer-authorization failure; the proposal does not define the term, so these two rows are a documentation-versus-chain observation, not a defect claim.',
+    '- Tier VERIFIED on a decline says who paid (the sender\'s balance equation closed), not why the sponsor did not approve it; the node does not expose the reason.',
+    '- The sponsor and registry function names (willPay, checkPayment, lockedBalanceOf, remainingBudgetWei, granted) are inferred from selectors and live results; no ABI is published.',
     '', '## Reproduce', '',
     '```', 'npm ci && npm run build', 'npm run verify-boundaries                                  # LIVE: re-reads these hashes from the chain',
     'node dist/cli.js prove --verify evidence --replay evidence/rpc-cache   # OFFLINE, same verdicts',

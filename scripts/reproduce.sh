@@ -7,6 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mode="${1:-offline}"
+[ -f dist/cli.js ] || { echo "dist/cli.js is missing: run \`npm ci && npm run build\` first" >&2; exit 2; }
 export NO_COLOR=1
 CLI="node dist/cli.js"
 CACHE=evidence/rpc-cache
@@ -14,10 +15,11 @@ HASHES=$(node -e "console.log(JSON.parse(require('fs').readFileSync('evidence/se
 BLOCKS=$(node -e "console.log(JSON.parse(require('fs').readFileSync('evidence/range.json','utf8')).blocks.join(','))")
 fail=0
 PROOF_TMP=$(mktemp)
+trap 'rm -f "$PROOF_TMP"' EXIT
 same() { # same <label> <expected-file> <command...>   compares the command's stdout with the file
   local label="$1" expected="$2"; shift 2
   local out
-  if out=$("$@" 2>/dev/null) && [ "$out" = "$(cat "$expected")" ]; then echo "IDENTICAL  $label"; else echo "DIFFERENT  $label  (vs $expected)"; fail=1; fi
+  if out=$("$@" 2>/dev/null) && [ "$out" = "$(cat "$expected")" ]; then echo "IDENTICAL  $label"; else echo "DIFFERENT  $label  (vs $expected); first difference:"; diff <(printf '%s\n' "$out") "$expected" | head -4 | cut -c1-200 | sed 's/^/    /'; fail=1; fi
 }
 case "$mode" in
   offline)

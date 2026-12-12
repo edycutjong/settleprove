@@ -1,6 +1,6 @@
 /** `audit --tx` and `prove --proof` over the committed real evidence (offline replay) plus a stubbed RPC for the out-of-scope branches. */
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -17,6 +17,10 @@ const ledger = JSON.parse(readFileSync(join(ROOT, 'evidence', 'send-ledger.json'
 const H = Object.fromEntries(ledger.sends.map((s) => [s.id, s.hash]));
 
 describe('audit --tx (offline replay of the committed boundary evidence)', () => {
+  it('dist is built (run `npm run build`; `npm test` does it for you)', () => {
+    expect(existsSync(CLI)).toBe(true);
+  });
+
   it('attributes every boundary hash with its recorded verdict, VERIFIED identity, exit 0', () => {
     const r = run(['audit', '--tx', ...ledger.sends.map((s) => s.hash), '--replay', CACHE, '--ci']);
     expect(r.status).toBe(0);
@@ -37,16 +41,19 @@ describe('audit --tx (offline replay of the committed boundary evidence)', () =>
     const out = flat(run(['audit', '--tx', H.T1!, '--replay', CACHE]).stdout);
     expect(out).toMatch(/APPROVED_TARGET_REVERTED/);
     expect(out).toMatch(/Who paid: the sponsor/);
-    expect(out).toMatch(/75_386_000_000_000 wei reserved/);
+    expect(out).toMatch(/Quota debited: 75_386_000_000_000 wei, the reservation/);
     expect(out).toMatch(/which equals the reservation/);
     expect(out).toMatch(/gasUsed 34233 x effectiveGasPrice 1_000_000_000 wei \(receipt\) = 34_233_000_000_000 wei/);
-    expect(out).toMatch(/2\.2x the obligation/);
+    expect(out).toMatch(/2\.2x as much quota was debited as the vault was charged/);
+    expect(out).toMatch(/answer +paid by the sponsor 0xfa21\.\.\.431b \| quota debited 75_386_000_000_000 wei \(2\.2x the 34_233_000_000_000 wei that settled\) \| approved, call reverted/);
     const dec = flat(run(['audit', '--tx', H.T2!, '--replay', CACHE]).stdout);
     expect(dec).toMatch(/Who paid: the sender/);
     expect(dec).toMatch(/Quota debited: none/);
+    expect(dec).toMatch(/no sponsor approval is observed/);
     expect(dec).toMatch(/27_399_000_000_000 wei of fee/);
     const direct = flat(run(['audit', '--tx', H.T6!, '--replay', CACHE]).stdout);
-    expect(direct).toMatch(/willPay directly/);
+    expect(direct).toMatch(/called the sponsor directly/);
+    expect(direct).toMatch(/remaining budget at the sponsor read/);
     expect(direct).toMatch(/21_000_000_000_000 wei/);
   });
 
@@ -56,6 +63,14 @@ describe('audit --tx (offline replay of the committed boundary evidence)', () =>
     expect(a.reservedWei).toBe('534770000000000');
     expect(b.reservedWei).toBe('75386000000000');
     expect(a.feeObligationWei).toBe(b.feeObligationWei);
+    const human = run(['audit', '--tx', H.T3!, H.T4!, '--replay', CACHE]).stdout.replace(/\s+/g, ' ');
+    expect(human).toMatch(/reservation vs settlement Same call, same 34_266_000_000_000 wei settled: 534_770_000_000_000 wei of quota debited .* versus 75_386_000_000_000 wei .*: 7\.1x less quota for the same work\./);
+  });
+
+  it('accepts hashes space- or comma-separated inside one argument', () => {
+    const r = run(['audit', '--tx', `${H.T0} ${H.T1},${H.T2}`, '--replay', CACHE, '--ci']);
+    expect(r.status).toBe(0);
+    expect(r.stdout.trim().split('\n')).toHaveLength(3);
   });
 
   it('replay is deterministic and fails closed on an unknown hash (exit 2, no live fallback)', () => {
@@ -113,7 +128,75 @@ describe('runTxAudit branches (stubbed node)', () => {
   });
 });
 
+import { createServer } from 'node:http';
+import { spawn } from 'node:child_process';
+import { verifyRpcIdentity, type RpcTx53 } from '../src/codec53.js';
+
+/** Runs the CLI against a local stub JSON-RPC server (spawnSync would block the server's event loop). */
+async function runStub(args: string[], handler: (method: string, params: unknown[]) => unknown): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      const { method, params, id } = JSON.parse(body) as { method: string; params: unknown[]; id: number };
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ jsonrpc: '2.0', id, result: handler(method, params) }));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const port = (server.address() as { port: number }).port;
+  try {
+    return await new Promise((resolve) => {
+      const p = spawn('node', [CLI, ...args], { cwd: ROOT, env: { ...process.env, PHAROS_RPC_URL: `http://127.0.0.1:${port}`, NO_COLOR: '1' } });
+      let stdout = ''; let stderr = '';
+      p.stdout.on('data', (c) => { stdout += c; });
+      p.stderr.on('data', (c) => { stderr += c; });
+      p.on('close', (status) => resolve({ status, stdout, stderr }));
+    });
+  } finally { server.close(); }
+}
+
+describe('audit --tx exit codes against a stub node', () => {
+  const h = (n: string): string => `0x${n.repeat(32)}`;
+  const plain = { hash: h('11'), from: '0x1111111111111111111111111111111111111111', to: '0x2222222222222222222222222222222222222222', type: '0x2', blockNumber: '0x64', transactionIndex: '0x0', nonce: '0x0', input: '0x', value: '0x1', gas: '0x5208', maxFeePerGas: '0x3b9aca00', maxPriorityFeePerGas: '0x0' };
+  const block = { number: '0x64', hash: h('22'), baseFeePerGas: '0x3b9aca00', transactions: [plain] };
+  const node = (txs: Record<string, unknown>) => (method: string, params: unknown[]): unknown => {
+    if (method === 'eth_getTransactionByHash') return txs[params[0] as string] ?? null;
+    if (method === 'eth_getBlockByNumber') return block;
+    if (method === 'eth_getBlockReceipts') return [{ transactionHash: h('11'), transactionIndex: '0x0', status: '0x1', gasUsed: '0x5208', effectiveGasPrice: '0x3b9aca00', from: plain.from, to: plain.to, logs: [] }];
+    if (method === 'eth_call') return `0x${'0'.repeat(64)}`;
+    if (method === 'eth_getBalance') return '0x0';
+    return null;
+  };
+
+  it('OUT_OF_SCOPE exits 1, NOT_FOUND exits 2, PENDING exits 2, and --sponsor is named as the source', async () => {
+    const out = await runStub(['audit', '--tx', h('11'), '--sponsor', '0xfa219F1493D5ee63cEbC266327E40F0A299D431B', '--ci'], node({ [h('11')]: plain }));
+    expect(out.status).toBe(1);
+    const rec = JSON.parse(out.stdout.trim());
+    expect(rec.state).toBe('OUT_OF_SCOPE');
+    expect(rec.sponsorSource).toBe('flag');
+    expect((await runStub(['audit', '--tx', h('33')], node({}))).status).toBe(2);
+    expect((await runStub(['audit', '--tx', h('11')], node({ [h('11')]: { ...plain, blockNumber: null } }))).status).toBe(2);
+  }, 30_000);
+});
+
+describe('identity under a mutated RPC field', () => {
+  const t1 = JSON.parse(readFileSync(join(ROOT, 'evidence', 'tx', readdirSync(join(ROOT, 'evidence', 'tx')).find((f) => f.startsWith('T1-'))!), 'utf8')) as { tx: RpcTx53 };
+  it('the untouched RPC object re-derives (VERIFIED); a changed maxFeePerGas or sender is UNOBSERVABLE', async () => {
+    expect((await verifyRpcIdentity(t1.tx)).tier).toBe('VERIFIED');
+    expect((await verifyRpcIdentity({ ...t1.tx, maxFeePerGas: '0x1' })).tier).toBe('UNOBSERVABLE');
+    expect((await verifyRpcIdentity({ ...t1.tx, from: '0x1111111111111111111111111111111111111111' })).tier).toBe('UNOBSERVABLE');
+  });
+});
+
 describe('prove --proof (offline replay)', () => {
+  it('its per-tx paragraphs are the text audit --tx prints (one generator)', () => {
+    const proof = run(['prove', '--proof', 'evidence', '--replay', CACHE]).stdout.replace(/\s+/g, ' ');
+    const cli = run(['audit', '--tx', H.T6!, '--replay', CACHE]).stdout;
+    const para = cli.slice(cli.indexOf('Tx 0x'), cli.indexOf('audit --tx:')).trim().replace(/\s+/g, ' ');
+    expect(proof).toContain(para);
+  });
+
   it('renders the proof from the committed run: gates PASS, equalities hold, stamp says what it could not read', () => {
     const r = run(['prove', '--proof', 'evidence', '--replay', CACHE]);
     expect(r.status).toBe(0);
@@ -124,7 +207,10 @@ describe('prove --proof (offline replay)', () => {
     expect(r.stdout).toMatch(/native balance fell 92_235_000_000_000 wei;.*: equal\./);
     expect(r.stdout).toMatch(/account C untouched/);
     for (const s of ledger.sends) expect(r.stdout).toContain(s.hash);
-    expect(r.stdout).not.toMatch(/0x[0-9a-f]{64}.*PHAROS_KEY/);
+    const known = new Set(ledger.sends.map((x) => x.hash.toLowerCase()));
+    for (const m of r.stdout.match(/0x[0-9a-fA-F]{64}/g) ?? []) expect(known.has(m.toLowerCase()), `unexpected 32-byte value in the proof: ${m.slice(0, 10)}...`).toBe(true);
+    expect(r.stdout).toMatch(/## Headline\n\n\*\*Same call, same 34_266_000_000_000 wei settled: 534_770_000_000_000 wei of quota debited/);
+    expect(r.stdout).toMatch(/the plan was frozen before the first own tx was included \| PASS/);
   });
 
   it('a tampered plan.json flips the sha gate to FAIL and exits 1', () => {

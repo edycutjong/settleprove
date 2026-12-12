@@ -12,9 +12,9 @@ node dist/cli.js audit --from-block 34256218 --to-block 34360217 --replay eviden
 node dist/cli.js audit --from-block 34360218 --to-block 34482000 --replay evidence/rpc-cache   # later range
 ```
 
-The stdout of each is byte-identical to `evidence/audit-pinned-window.txt` and `evidence/audit-later-range.txt` (`evidence/replay-cmp.txt` records the `cmp`). Drop `--replay evidence/rpc-cache` to re-read the same blocks live from the public endpoint (about 10 minutes for the pinned window at the public rate limit of 500 requests per 5 minutes).
+The stdout of each (with `NO_COLOR=1`) is byte-identical to `evidence/audit-pinned-window.txt` and `evidence/audit-later-range.txt` (`evidence/replay-cmp.txt` records the `cmp`). Drop `--replay evidence/rpc-cache` to re-read the same blocks live from the public endpoint (about 10 minutes for the pinned window: this client throttles itself to 450 requests per 5 minutes, under the 500 the starter kit's `config.atlantic.json` lists as the public limit; https://github.com/code-tsao/pharos-sponsored-tx-challenge-starter-kit).
 
-## Result 1: the vault pays exactly what the receipts say it owes (vault book)
+## Result 1: the vault paid what the receipts say it owed, to the wei (vault book; no registry write seen)
 
 | | pinned window 34,256,218 to 34,360,217 | later range 34,360,218 to 34,482,000 |
 |---|---|---|
@@ -44,15 +44,16 @@ Each row is labelled `expected` (the node does what the documentation says) or `
 | # | statement in the documentation | what the chain did | label |
 |---|---|---|---|
 | 1 | The sponsored-transaction proposal (https://github.com/PharosNetwork/pharos-proposal/blob/main/proposals/sponsored_transaction.md): "A transaction that fails a funding check or payer authorization is invalid and MUST NOT be included in a valid block." | A sponsor decline (`value = 1` and a non-allowed selector, both sent from the assigned accounts) was INCLUDED in a block with receipt status 0, used the sender's nonce, emitted no `QuotaReserved`, and the sender paid `gasUsed x 1 gwei` (27,399 and 27,983 gas). A pre-existing population decline shows the same shape (`evidence/audit-decline-34449210.txt`). | discrepancy |
-| 2 | The starter kit and the brief: a sponsor decline "may charge gas to the sender". | Same observation as row 1. | expected |
-| 3 | Gas-model page ("Transaction fee model: Charged by gas_limit at inclusion time", with "full EVM-style refund"). | The sender's net charge on declines and on a direct `willPay` equals `gasUsed x effectiveGasPrice` (A's balance fell by exactly the sum of the three receipts' `gasUsed x 1 gwei` over its three sender-paid txs). Net of refund this is what the page implies; no conflict. | expected |
+| 2 | The starter kit README (https://github.com/code-tsao/pharos-sponsored-tx-challenge-starter-kit): "A sponsor decline normally appears as an included, failed receipt." | Same observation as row 1. | expected |
+| 3 | Gas-model page (https://docs.pharos.xyz/getting-started/gas-model.md): "Transaction fee model: Charged by gas_limit at inclusion time" and "Refund logic: Full EVM-style refund tracking supported, but refund does not affect charge". | On the three sender-paid txs (two declines and a direct call to the sponsor) the sender's balance fell by `gasUsed x effectiveGasPrice`, not `gasLimit x price` (T2: gas limit 37,693, gas used 27,399, balance fell 27,399 gwei; over the three txs A's balance fell by exactly the sum of their `gasUsed x 1 gwei`). The page reads as a charge by gas limit that a refund does not change; whether unused gas is returned at inclusion is not stated. | discrepancy (measured on one client version; not a defect claim) |
 | 4 | EIP: the payer's obligation is settled from the sponsor's vault. | `lockedBalanceOf` moves by exactly `gasUsed x effectiveGasPrice` per block, including when the target call reverts (`APPROVED_TARGET_REVERTED`). | expected |
-| 5 | The organizer's Step 2 post: the A/B/C wallets "have quotas on ChallengeSponsor (A: 0.02 PROS, B: 0.01 PROS, C: 0)". | Quota debited is the reservation (`gasLimit x maxFeePerGas`), read from `remainingBudgetWei` at N-1 and N, not the fee actually settled. A reverted target call still debits it. | expected (the size of the gap is Result 2) |
+| 5 | The organizers' quota announcement for the assigned accounts (A 0.02 PROS, B 0.01 PROS, C 0), which `evidence/snapshots/pre.json` matches (A 20,000,000,000,000,000 wei, B 10,000,000,000,000,000, C 0). | Quota debited is the reservation (`gasLimit x maxFeePerGas`), read from `remainingBudgetWei` at N-1 and N, not the fee actually settled. A reverted target call still debits it. Observed in the run: the difference was still debited at block N and in the post-run snapshot (block 34,483,732); the tool did not watch for a later refund. | expected (the size of the gap is Result 2) |
 
 Row 1's count in the footer (`doc-vs-chain rows`) is 1 whenever at least one decline is in the audited blocks, however many declines carry it: it counts the observation, not the transactions.
 
 ## Limits
 
 - Declines emit no log, so `audit` over a range sees them only inside blocks that also hold a `QuotaReserved` (the "0" declines in the two ranges above is a count inside those blocks). `audit --tx <hash>` and `audit --blocks N,M` read any block you name.
+- Tier `VERIFIED` on a decline says who paid (the sender's balance equation closed), not why the sponsor did not approve it: the node does not expose the reason.
 - Function names of the sponsor and registry (`willPay`, `checkPayment`, `lockedBalanceOf`, `remainingBudgetWei`, `granted`) are inferred from selectors and live call results, not from published ABIs; the event topic is derived from its signature.
 - Atlantic Testnet only, one client version (`web3_clientVersion` is stamped in `SUBMISSION_PROOF.md`), one sponsor.

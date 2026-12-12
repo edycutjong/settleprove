@@ -9,6 +9,7 @@
   "bin": { "settleprove": "dist/cli.js" },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "pretest": "npm run build",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.test.json",
     "settleprove": "node dist/cli.js",

@@ -7,7 +7,7 @@ import { parseArgs } from 'node:util';
 import { writeFileSync } from 'node:fs';
 import { CHALLENGE_SPONSOR, Chain, REGISTRY_DEFAULT } from './chain.js';
 import { runAudit } from './engine.js';
-import { renderTxAudit, runTxAudit, txJsonl } from './txmode.js';
+import { pairLine, renderTxAudit, reservationPair, runTxAudit, txJsonl, wrap } from './txmode.js';
 import { Rpc } from './rpc.js';
 import { Usage, isAddr, rpcLabel } from './common.js';
 import { blockLine, budgetLines, footer, header, jsonl, layout, ledgerHeader, rowLine } from './report.js';
@@ -17,8 +17,8 @@ const HELP = `settleprove - read-only fee-attribution reconciler for Pharos type
 
 usage:
   settleprove audit --from-block N --to-block M [--sponsor 0x..] [--sender 0x..] [--cache-dir D | --replay D]
-                    [--jsonl FILE] [--ci] [--no-color] [--strict] [--footer-only]
-  settleprove audit --tx 0xHASH [0xHASH ...] [--sponsor 0x..] [--cache-dir D | --replay D] [--ci] [--jsonl FILE] [--strict]
+                    [--jsonl FILE] [--ci] [--no-color] [--strict (also exit 1 on doc-vs-chain rows)] [--footer-only]
+  settleprove audit --tx 0xHASH [0xHASH ...] [--sponsor 0x..] [--cache-dir D | --replay D] [--ci] [--jsonl FILE]
                     reviewer mode: who paid, how much quota was debited and why, for each hash
   settleprove audit --blocks N,M,...   read exactly these blocks (e.g. to see declines outside activity blocks)
   settleprove size  --sender 0x.. --target 0x.. --data 0x.. [--sponsor 0x..] [--margin 0.10] [--k 2] [--ci]
@@ -122,7 +122,7 @@ async function cmdAudit(argv: string[]): Promise<number> {
 }
 
 async function cmdAuditTx(v: { sponsor?: string; rpc?: string; 'cache-dir'?: string; replay?: string; jsonl?: string; ci?: boolean; strict?: boolean; 'from-block'?: string; 'to-block'?: string; blocks?: string; sender?: string }, raw: string[], sponsor: string, registry: string): Promise<number> {
-  const hashes = raw.flatMap((x) => x.split(',')).map((x) => x.trim()).filter(Boolean);
+  const hashes = raw.flatMap((x) => x.split(/[\s,]+/)).map((x) => x.trim()).filter(Boolean);
   for (const h of hashes) if (!/^0x[0-9a-fA-F]{64}$/.test(h)) throw new Usage(`--tx wants 32-byte hex hashes, got "${h}"`);
   if (v['from-block'] !== undefined || v['to-block'] !== undefined || v.blocks !== undefined || v.sender !== undefined) throw new Usage('--tx reads the blocks of the given hashes: it takes no --from-block/--to-block/--blocks/--sender');
   if (v.replay && v.rpc) throw new Usage('--replay answers only from the cache; --rpc makes no sense with it');
@@ -146,12 +146,13 @@ async function cmdAuditTx(v: { sponsor?: string; rpc?: string; 'cache-dir'?: str
     const out: string[] = [];
     for (const a of res.audits) out.push(...renderTxAudit(a));
     const bad = res.audits.filter((a) => !a.clean);
-    out.push(`audit --tx: ${res.audits.length} tx, ${res.audits.length - bad.length} attributed clean, ${bad.length} with findings`);
+    const pair = reservationPair(res.audits);
+    if (pair) out.push('reservation vs settlement', ...wrap(pairLine(pair), 2), '');
+    out.push(`audit --tx: ${res.audits.length} tx, ${res.audits.length - bad.length} attributed with no findings, ${bad.length} with findings`);
     process.stdout.write(out.join('\n') + '\n');
   }
-  if (res.audits.some((a) => a.state === 'UNREADABLE' || a.state === 'NOT_FOUND')) return 2;
+  if (res.audits.some((a) => a.state === 'UNREADABLE' || a.state === 'NOT_FOUND' || a.state === 'PENDING')) return 2;
   if (res.audits.some((a) => !a.clean)) return 1;
-  if (v.strict && res.audits.some((a) => a.identity?.tier !== 'VERIFIED')) return 1;
   return 0;
 }
 

@@ -64,16 +64,18 @@ export async function cmdProve(argv: string[]): Promise<number> {
   if (v.proof !== undefined) {
     if (v.broadcast || v['no-send'] || v.verify !== undefined) throw new Usage('--proof is read-only and takes no send flag and no --verify');
     const replay = v.replay !== undefined;
+    if (replay && v.rpc) throw new Usage('--replay answers only from the cache; --rpc makes no sense with it');
     const pr = new Rpc({ url: v.rpc ?? process.env.PHAROS_RPC_URL, cacheDir: v.replay ?? v['cache-dir'], replay });
     const stamp = await readStamp(pr, replay);
     const out = await renderProof(v.proof, pr, stamp);
-    if (out.misses.length) { process.stderr.write(`settleprove prove --proof: replay cache miss (fails closed): ${out.misses.length} item(s)\n${out.misses.slice(0, 20).map((m) => `  - ${m}\n`).join('')}`); return 2; }
+    if (out.misses.length) { process.stderr.write(`settleprove prove --proof: ${replay ? 'replay cache miss (fails closed, no live fallback)' : 'incomplete read'}: ${out.misses.length} item(s)\n${out.misses.slice(0, 20).map((m) => `  - ${m}\n`).join('')}`); return 2; }
     process.stderr.write(`settleprove prove --proof  ${replay ? `REPLAY (${v.replay})` : `LIVE rpc ${rpcLabel(v.rpc ?? process.env.PHAROS_RPC_URL)}`}  live ${pr.stats.liveRequests} requests, cache hits ${pr.stats.cacheHits}\n`);
     if (v.out) { writeFileSync(v.out, out.markdown + '\n'); process.stderr.write(`wrote ${v.out}\n`); } else process.stdout.write(out.markdown + '\n');
     return out.ok ? 0 : 1;
   }
   if (v.verify !== undefined) {
     if (v.broadcast || v['no-send']) throw new Usage('--verify is read-only and takes no send flag');
+    if (v.replay && v.rpc) throw new Usage('--replay answers only from the cache; --rpc makes no sense with it');
     const vr = new Rpc({ url: v.rpc ?? process.env.PHAROS_RPC_URL, cacheDir: v.replay ?? v['cache-dir'], replay: v.replay !== undefined });
     const res = await runVerify(v.verify, vr);
     process.stderr.write(`settleprove prove --verify  ${v.replay ? `REPLAY (${v.replay})` : `LIVE rpc ${rpcLabel(v.rpc ?? process.env.PHAROS_RPC_URL)}`}  live ${vr.stats.liveRequests} requests, cache hits ${vr.stats.cacheHits}\n`);

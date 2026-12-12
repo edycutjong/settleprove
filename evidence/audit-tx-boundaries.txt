@@ -2,167 +2,199 @@ tx 0xa4075c6a1f2d0089d44d5c71cbe90d308795e9d721eab625da415cdb76341185
   explorer   https://atlantic.pharosscan.xyz/tx/0xa4075c6a1f2d0089d44d5c71cbe90d308795e9d721eab625da415cdb76341185
   identity   VERIFIED  hash and sender re-derived from the RPC's own fields (sender
              0x3c7f88bd88b7b0e52adcca7aa15c62bbd23c9910, payer 0xfa219f1493d5ee63cebc266327e40f0a299d431b)
-  position   block 34483699 index 0  type 0x53  status 1  sponsor 0xfa219f1493d5ee63cebc266327e40f0a299d431b (tx payer field)
+  position   block 34483699 index 0  type 0x53  status 1  sponsor 0xfa21...431b (tx payer field)
   verdict    SPONSORED_OK  tier VERIFIED  |  block 34483699: MATCHED
+  answer     paid by the sponsor 0xfa21...431b | quota debited 75_386_000_000_000 wei (2.2x the
+             34_266_000_000_000 wei that settled) | approved, call succeeded
 
   Tx 0xa4075c6a is a type 0x53 transaction from 0x3c7f...9910, included in block 34483699 at index 0
   with receipt status 1 (success).
-  Who paid: the sponsor 0xfa21...431b is the fee payer (the tx's payer field names it, a
+  Who paid: the sponsor 0xfa21...431b is the fee payer (the tx's payer field names it and a
   QuotaReserved log from it carries this sender and nonce). The sender 0x3c7f...9910 paid no fee:
   its native balance moved 0 wei across the block.
-  Quota debited: 75_386_000_000_000 wei reserved from the sender's budget at inclusion
-  (QuotaReserved.reservedWei); gasLimit 37693 x maxFeePerGas 2_000_000_000 wei = 75_386_000_000_000
-  wei, which equals the reservation. The sender's remaining budget read 10_000_000_000_000_000 wei
-  at block 34483698 and 9_924_614_000_000_000 wei at block 34483699: a drop of 75_386_000_000_000
-  wei, equal to everything this sender reserved in the block.
+  Quota debited: 75_386_000_000_000 wei, the reservation (QuotaReserved.reservedWei); gasLimit 37693
+  x maxFeePerGas 2_000_000_000 wei = 75_386_000_000_000 wei, which equals the reservation. The
+  sender's remaining budget at the sponsor read 10_000_000_000_000_000 wei at block 34483698 and
+  9_924_614_000_000_000 wei at block 34483699, a drop of 75_386_000_000_000 wei, equal to everything
+  this sender reserved in the block.
   Fee obligation: gasUsed 34266 x effectiveGasPrice 1_000_000_000 wei (receipt) = 34_266_000_000_000
-  wei, so the reservation was 2.2x the obligation (a hold sized by gasLimit x maxFeePerGas; the
-  vault is charged the obligation, not the hold).
+  wei, so 2.2x as much quota was debited as the vault was charged. Only the obligation leaves the
+  vault; the quota is debited the reservation (the 41_120_000_000_000 wei difference is not credited
+  back by block 34483699).
   Vault: the sponsor's SponsorRegistry balance (lockedBalanceOf) read 409_994_553_489_000_000_000
   wei at block 34483698 and 409_994_519_223_000_000_000 wei at block 34483699, so the block charged
   34_266_000_000_000 wei against 34_266_000_000_000 wei owed by its sponsored txs: block verdict
-  MATCHED (the vault paid exactly what the receipts say it owed).
+  MATCHED (the vault paid exactly what the receipts say it owed, no registry write seen in the
+  block).
 
 tx 0x3e3c74016c1b27f8f444fdf3b98b69f4ce605717f7c532dff300ae3a4d862a12
   explorer   https://atlantic.pharosscan.xyz/tx/0x3e3c74016c1b27f8f444fdf3b98b69f4ce605717f7c532dff300ae3a4d862a12
   identity   VERIFIED  hash and sender re-derived from the RPC's own fields (sender
              0xcde6760ad0b4ff52bcf626a35299c6808d935e57, payer 0xfa219f1493d5ee63cebc266327e40f0a299d431b)
-  position   block 34483704 index 0  type 0x53  status 0  sponsor 0xfa219f1493d5ee63cebc266327e40f0a299d431b (tx payer field)
+  position   block 34483704 index 0  type 0x53  status 0  sponsor 0xfa21...431b (tx payer field)
   verdict    APPROVED_TARGET_REVERTED  tier VERIFIED  |  block 34483704: MATCHED
+  answer     paid by the sponsor 0xfa21...431b | quota debited 75_386_000_000_000 wei (2.2x the
+             34_233_000_000_000 wei that settled) | approved, call reverted
 
   Tx 0x3e3c7401 is a type 0x53 transaction from 0xcde6...5e57, included in block 34483704 at index 0
   with receipt status 0 (reverted).
-  Who paid: the sponsor 0xfa21...431b is the fee payer (the tx's payer field names it, a
+  Who paid: the sponsor 0xfa21...431b is the fee payer (the tx's payer field names it and a
   QuotaReserved log from it carries this sender and nonce). The target call reverted, but the
   sponsor had approved the tx, so it still reserved quota and the vault still owes the fee. The
   sender 0xcde6...5e57 paid no fee: its native balance moved 0 wei across the block.
-  Quota debited: 75_386_000_000_000 wei reserved from the sender's budget at inclusion
-  (QuotaReserved.reservedWei); gasLimit 37693 x maxFeePerGas 2_000_000_000 wei = 75_386_000_000_000
-  wei, which equals the reservation. The sender's remaining budget read 20_000_000_000_000_000 wei
-  at block 34483703 and 19_924_614_000_000_000 wei at block 34483704: a drop of 75_386_000_000_000
-  wei, equal to everything this sender reserved in the block.
+  Quota debited: 75_386_000_000_000 wei, the reservation (QuotaReserved.reservedWei); gasLimit 37693
+  x maxFeePerGas 2_000_000_000 wei = 75_386_000_000_000 wei, which equals the reservation. The
+  sender's remaining budget at the sponsor read 20_000_000_000_000_000 wei at block 34483703 and
+  19_924_614_000_000_000 wei at block 34483704, a drop of 75_386_000_000_000 wei, equal to
+  everything this sender reserved in the block.
   Fee obligation: gasUsed 34233 x effectiveGasPrice 1_000_000_000 wei (receipt) = 34_233_000_000_000
-  wei, so the reservation was 2.2x the obligation (a hold sized by gasLimit x maxFeePerGas; the
-  vault is charged the obligation, not the hold).
+  wei, so 2.2x as much quota was debited as the vault was charged. Only the obligation leaves the
+  vault; the quota is debited the reservation (the 41_153_000_000_000 wei difference is not credited
+  back by block 34483704).
   Vault: the sponsor's SponsorRegistry balance (lockedBalanceOf) read 409_994_519_223_000_000_000
   wei at block 34483703 and 409_994_484_990_000_000_000 wei at block 34483704, so the block charged
   34_233_000_000_000 wei against 34_233_000_000_000 wei owed by its sponsored txs: block verdict
-  MATCHED (the vault paid exactly what the receipts say it owed).
+  MATCHED (the vault paid exactly what the receipts say it owed, no registry write seen in the
+  block).
 
 tx 0x24f7c818e914c5fe8efd3e4c9725135249b97e6e09be322a88bbab81e6038833
   explorer   https://atlantic.pharosscan.xyz/tx/0x24f7c818e914c5fe8efd3e4c9725135249b97e6e09be322a88bbab81e6038833
   identity   VERIFIED  type 0x2: hash and sender re-derived from the RPC fields (sender
              0xcde6760ad0b4ff52bcf626a35299c6808d935e57)
-  position   block 34483709 index 0  type 0x2  status 1  sponsor 0xfa219f1493d5ee63cebc266327e40f0a299d431b (default)
+  position   block 34483709 index 0  type 0x2  status 1  sponsor 0xfa21...431b (default)
   verdict    RESERVED_WITHOUT_SPONSORED_TX  tier VERIFIED  |  block 34483709: MATCHED
+  answer     paid by the sender 0xcde6...5e57 (its own gas) | quota debited 21_000_000_000_000 wei |
+             direct call to the sponsor, no sponsored tx behind it
 
   Tx 0x24f7c818 is a type 0x2 transaction from 0xcde6...5e57, included in block 34483709 at index 0
   with receipt status 1 (success).
-  Who paid: the sender 0xcde6...5e57 paid the gas of this plain transaction. It called the sponsor's
-  willPay directly, which reserved 21_000_000_000_000 wei of the sender's budget (QuotaReserved)
-  without any sponsored transaction behind it, so there is no fee obligation and nothing is charged
-  to the vault. The sender's own gas charge was measured at 36_853_000_000_000 wei (gasUsed x
-  1_000_000_000 wei).
-  Quota debited: 21_000_000_000_000 wei (a reservation that settles nothing).
-  The block as a whole: the sponsor's SponsorRegistry balance (lockedBalanceOf) read
-  409_994_484_990_000_000_000 wei at block 34483708 and 409_994_484_990_000_000_000 wei at block
-  34483709, so the block charged 0 wei against 0 wei owed by its sponsored txs: block verdict
-  MATCHED (the vault paid exactly what the receipts say it owed).
+  Who paid: the sender 0xcde6...5e57 paid the gas of this plain transaction. It called the sponsor
+  directly, and a QuotaReserved log from the sponsor shows 21_000_000_000_000 wei of the sender's
+  budget reserved without any sponsored transaction behind it, so there is no fee obligation and the
+  vault is not charged for it. The sender's own gas charge was measured at 36_853_000_000_000 wei
+  (gasUsed x 1_000_000_000 wei).
+  Quota debited: 21_000_000_000_000 wei. The sender's remaining budget at the sponsor read
+  19_924_614_000_000_000 wei at block 34483708 and 19_903_614_000_000_000 wei at block 34483709, a
+  drop of 21_000_000_000_000 wei, equal to everything this sender reserved in the block.
+  Vault: no sponsored tx settles against this reservation in this block. For the block as a whole,
+  the sponsor's SponsorRegistry balance (lockedBalanceOf) read 409_994_484_990_000_000_000 wei at
+  block 34483708 and 409_994_484_990_000_000_000 wei at block 34483709, so the block charged 0 wei
+  against 0 wei owed by its sponsored txs: block verdict MATCHED (the vault paid exactly what the
+  receipts say it owed, no registry write seen in the block).
 
 tx 0xfbb7e9aa58226cbf9f88b49318d0a1adb8876a0c5b1377754ef70a8278bdf5a9
   explorer   https://atlantic.pharosscan.xyz/tx/0xfbb7e9aa58226cbf9f88b49318d0a1adb8876a0c5b1377754ef70a8278bdf5a9
   identity   VERIFIED  hash and sender re-derived from the RPC's own fields (sender
              0xcde6760ad0b4ff52bcf626a35299c6808d935e57, payer 0xfa219f1493d5ee63cebc266327e40f0a299d431b)
-  position   block 34483714 index 0  type 0x53  status 0  sponsor 0xfa219f1493d5ee63cebc266327e40f0a299d431b (tx payer field)
+  position   block 34483714 index 0  type 0x53  status 0  sponsor 0xfa21...431b (tx payer field)
   verdict    DECLINED_SENDER_PAID  tier VERIFIED  |  block 34483714: MATCHED
+  answer     paid by the sender 0xcde6...5e57 (27_399_000_000_000 wei) | quota debited none | no
+             sponsor approval observed (no QuotaReserved)
 
   Tx 0xfbb7e9aa is a type 0x53 transaction from 0xcde6...5e57, included in block 34483714 at index 0
   with receipt status 0 (reverted).
-  Who paid: the sender 0xcde6...5e57. The tx names the sponsor 0xfa21...431b as payer but the
-  sponsor did not approve it: there is no QuotaReserved log from it. The tx was still included
-  (status 0) and used the sender's nonce. The sender's balance moved -27_399_000_000_000 wei across
-  the block, which the balance equation attributes as 27_399_000_000_000 wei of fee (gasUsed x
-  1_000_000_000 wei).
-  Quota debited: none. No reservation was made, so the sender's budget at the sponsor is unchanged
-  by this tx. (Budget read 19_903_614_000_000_000 wei at 34483713 and 19_903_614_000_000_000 wei at
-  34483714.)
-  Vault: not touched by this tx; the vault book excludes it. The block as a whole: the sponsor's
-  SponsorRegistry balance (lockedBalanceOf) read 409_994_484_990_000_000_000 wei at block 34483713
-  and 409_994_484_990_000_000_000 wei at block 34483714, so the block charged 0 wei against 0 wei
-  owed by its sponsored txs: block verdict MATCHED (the vault paid exactly what the receipts say it
-  owed).
+  Who paid: the sender 0xcde6...5e57. The tx names the sponsor 0xfa21...431b as payer but no
+  QuotaReserved log from the sponsor exists for it, so no sponsor approval is observed (the node's
+  reason for the failure is not exposed). The tx was included with status 0 and used the sender's
+  nonce. The sender's balance moved -27_399_000_000_000 wei across the block, which the balance
+  equation attributes as 27_399_000_000_000 wei of fee (gasUsed x 1_000_000_000 wei).
+  Quota debited: none, so the sender's budget at the sponsor is unchanged by this tx. The sender's
+  remaining budget at the sponsor read 19_903_614_000_000_000 wei at block 34483713 and
+  19_903_614_000_000_000 wei at block 34483714, a drop of 0 wei, equal to everything this sender
+  reserved in the block.
+  Vault: this tx does not touch it and the vault book excludes it. For the block as a whole, the
+  sponsor's SponsorRegistry balance (lockedBalanceOf) read 409_994_484_990_000_000_000 wei at block
+  34483713 and 409_994_484_990_000_000_000 wei at block 34483714, so the block charged 0 wei against
+  0 wei owed by its sponsored txs: block verdict MATCHED (the vault paid exactly what the receipts
+  say it owed, no registry write seen in the block).
 
 tx 0x19c0abc7d03257ac7c2beed92022cf3b02b657969b896a125edb7d7ef04a123e
   explorer   https://atlantic.pharosscan.xyz/tx/0x19c0abc7d03257ac7c2beed92022cf3b02b657969b896a125edb7d7ef04a123e
   identity   VERIFIED  hash and sender re-derived from the RPC's own fields (sender
              0xcde6760ad0b4ff52bcf626a35299c6808d935e57, payer 0xfa219f1493d5ee63cebc266327e40f0a299d431b)
-  position   block 34483719 index 0  type 0x53  status 0  sponsor 0xfa219f1493d5ee63cebc266327e40f0a299d431b (tx payer field)
+  position   block 34483719 index 0  type 0x53  status 0  sponsor 0xfa21...431b (tx payer field)
   verdict    DECLINED_SENDER_PAID  tier VERIFIED  |  block 34483719: MATCHED
+  answer     paid by the sender 0xcde6...5e57 (27_983_000_000_000 wei) | quota debited none | no
+             sponsor approval observed (no QuotaReserved)
 
   Tx 0x19c0abc7 is a type 0x53 transaction from 0xcde6...5e57, included in block 34483719 at index 0
   with receipt status 0 (reverted).
-  Who paid: the sender 0xcde6...5e57. The tx names the sponsor 0xfa21...431b as payer but the
-  sponsor did not approve it: there is no QuotaReserved log from it. The tx was still included
-  (status 0) and used the sender's nonce. The sender's balance moved -27_983_000_000_000 wei across
-  the block, which the balance equation attributes as 27_983_000_000_000 wei of fee (gasUsed x
-  1_000_000_000 wei).
-  Quota debited: none. No reservation was made, so the sender's budget at the sponsor is unchanged
-  by this tx. (Budget read 19_903_614_000_000_000 wei at 34483718 and 19_903_614_000_000_000 wei at
-  34483719.)
-  Vault: not touched by this tx; the vault book excludes it. The block as a whole: the sponsor's
-  SponsorRegistry balance (lockedBalanceOf) read 409_994_484_990_000_000_000 wei at block 34483718
-  and 409_994_484_990_000_000_000 wei at block 34483719, so the block charged 0 wei against 0 wei
-  owed by its sponsored txs: block verdict MATCHED (the vault paid exactly what the receipts say it
-  owed).
+  Who paid: the sender 0xcde6...5e57. The tx names the sponsor 0xfa21...431b as payer but no
+  QuotaReserved log from the sponsor exists for it, so no sponsor approval is observed (the node's
+  reason for the failure is not exposed). The tx was included with status 0 and used the sender's
+  nonce. The sender's balance moved -27_983_000_000_000 wei across the block, which the balance
+  equation attributes as 27_983_000_000_000 wei of fee (gasUsed x 1_000_000_000 wei).
+  Quota debited: none, so the sender's budget at the sponsor is unchanged by this tx. The sender's
+  remaining budget at the sponsor read 19_903_614_000_000_000 wei at block 34483718 and
+  19_903_614_000_000_000 wei at block 34483719, a drop of 0 wei, equal to everything this sender
+  reserved in the block.
+  Vault: this tx does not touch it and the vault book excludes it. For the block as a whole, the
+  sponsor's SponsorRegistry balance (lockedBalanceOf) read 409_994_484_990_000_000_000 wei at block
+  34483718 and 409_994_484_990_000_000_000 wei at block 34483719, so the block charged 0 wei against
+  0 wei owed by its sponsored txs: block verdict MATCHED (the vault paid exactly what the receipts
+  say it owed, no registry write seen in the block).
 
 tx 0x1dd67d816308961aca3fdcdf2b371b6a2c86f2d081bbb5c5013aad1751a5c417
   explorer   https://atlantic.pharosscan.xyz/tx/0x1dd67d816308961aca3fdcdf2b371b6a2c86f2d081bbb5c5013aad1751a5c417
   identity   VERIFIED  hash and sender re-derived from the RPC's own fields (sender
              0xcde6760ad0b4ff52bcf626a35299c6808d935e57, payer 0xfa219f1493d5ee63cebc266327e40f0a299d431b)
-  position   block 34483724 index 0  type 0x53  status 1  sponsor 0xfa219f1493d5ee63cebc266327e40f0a299d431b (tx payer field)
+  position   block 34483724 index 0  type 0x53  status 1  sponsor 0xfa21...431b (tx payer field)
   verdict    SPONSORED_OK  tier VERIFIED  |  block 34483724: MATCHED
+  answer     paid by the sponsor 0xfa21...431b | quota debited 534_770_000_000_000 wei (15.6x the
+             34_266_000_000_000 wei that settled) | approved, call succeeded
 
   Tx 0x1dd67d81 is a type 0x53 transaction from 0xcde6...5e57, included in block 34483724 at index 0
   with receipt status 1 (success).
-  Who paid: the sponsor 0xfa21...431b is the fee payer (the tx's payer field names it, a
+  Who paid: the sponsor 0xfa21...431b is the fee payer (the tx's payer field names it and a
   QuotaReserved log from it carries this sender and nonce). The sender 0xcde6...5e57 paid no fee:
   its native balance moved 0 wei across the block.
-  Quota debited: 534_770_000_000_000 wei reserved from the sender's budget at inclusion
-  (QuotaReserved.reservedWei); gasLimit 53477 x maxFeePerGas 10_000_000_000 wei =
-  534_770_000_000_000 wei, which equals the reservation. The sender's remaining budget read
-  19_903_614_000_000_000 wei at block 34483723 and 19_368_844_000_000_000 wei at block 34483724: a
-  drop of 534_770_000_000_000 wei, equal to everything this sender reserved in the block.
+  Quota debited: 534_770_000_000_000 wei, the reservation (QuotaReserved.reservedWei); gasLimit
+  53477 x maxFeePerGas 10_000_000_000 wei = 534_770_000_000_000 wei, which equals the reservation.
+  The sender's remaining budget at the sponsor read 19_903_614_000_000_000 wei at block 34483723 and
+  19_368_844_000_000_000 wei at block 34483724, a drop of 534_770_000_000_000 wei, equal to
+  everything this sender reserved in the block.
   Fee obligation: gasUsed 34266 x effectiveGasPrice 1_000_000_000 wei (receipt) = 34_266_000_000_000
-  wei, so the reservation was 15.6x the obligation (a hold sized by gasLimit x maxFeePerGas; the
-  vault is charged the obligation, not the hold).
+  wei, so 15.6x as much quota was debited as the vault was charged. Only the obligation leaves the
+  vault; the quota is debited the reservation (the 500_504_000_000_000 wei difference is not
+  credited back by block 34483724).
   Vault: the sponsor's SponsorRegistry balance (lockedBalanceOf) read 409_994_484_990_000_000_000
   wei at block 34483723 and 409_994_450_724_000_000_000 wei at block 34483724, so the block charged
   34_266_000_000_000 wei against 34_266_000_000_000 wei owed by its sponsored txs: block verdict
-  MATCHED (the vault paid exactly what the receipts say it owed).
+  MATCHED (the vault paid exactly what the receipts say it owed, no registry write seen in the
+  block).
 
 tx 0xcb7d98f3657dac3b35e24c697c41bd42bdde3043b9e89fcee62fcab346012f65
   explorer   https://atlantic.pharosscan.xyz/tx/0xcb7d98f3657dac3b35e24c697c41bd42bdde3043b9e89fcee62fcab346012f65
   identity   VERIFIED  hash and sender re-derived from the RPC's own fields (sender
              0xcde6760ad0b4ff52bcf626a35299c6808d935e57, payer 0xfa219f1493d5ee63cebc266327e40f0a299d431b)
-  position   block 34483730 index 0  type 0x53  status 1  sponsor 0xfa219f1493d5ee63cebc266327e40f0a299d431b (tx payer field)
+  position   block 34483730 index 0  type 0x53  status 1  sponsor 0xfa21...431b (tx payer field)
   verdict    SPONSORED_OK  tier VERIFIED  |  block 34483730: MATCHED
+  answer     paid by the sponsor 0xfa21...431b | quota debited 75_386_000_000_000 wei (2.2x the
+             34_266_000_000_000 wei that settled) | approved, call succeeded
 
   Tx 0xcb7d98f3 is a type 0x53 transaction from 0xcde6...5e57, included in block 34483730 at index 0
   with receipt status 1 (success).
-  Who paid: the sponsor 0xfa21...431b is the fee payer (the tx's payer field names it, a
+  Who paid: the sponsor 0xfa21...431b is the fee payer (the tx's payer field names it and a
   QuotaReserved log from it carries this sender and nonce). The sender 0xcde6...5e57 paid no fee:
   its native balance moved 0 wei across the block.
-  Quota debited: 75_386_000_000_000 wei reserved from the sender's budget at inclusion
-  (QuotaReserved.reservedWei); gasLimit 37693 x maxFeePerGas 2_000_000_000 wei = 75_386_000_000_000
-  wei, which equals the reservation. The sender's remaining budget read 19_368_844_000_000_000 wei
-  at block 34483729 and 19_293_458_000_000_000 wei at block 34483730: a drop of 75_386_000_000_000
-  wei, equal to everything this sender reserved in the block.
+  Quota debited: 75_386_000_000_000 wei, the reservation (QuotaReserved.reservedWei); gasLimit 37693
+  x maxFeePerGas 2_000_000_000 wei = 75_386_000_000_000 wei, which equals the reservation. The
+  sender's remaining budget at the sponsor read 19_368_844_000_000_000 wei at block 34483729 and
+  19_293_458_000_000_000 wei at block 34483730, a drop of 75_386_000_000_000 wei, equal to
+  everything this sender reserved in the block.
   Fee obligation: gasUsed 34266 x effectiveGasPrice 1_000_000_000 wei (receipt) = 34_266_000_000_000
-  wei, so the reservation was 2.2x the obligation (a hold sized by gasLimit x maxFeePerGas; the
-  vault is charged the obligation, not the hold).
+  wei, so 2.2x as much quota was debited as the vault was charged. Only the obligation leaves the
+  vault; the quota is debited the reservation (the 41_120_000_000_000 wei difference is not credited
+  back by block 34483730).
   Vault: the sponsor's SponsorRegistry balance (lockedBalanceOf) read 409_994_450_724_000_000_000
   wei at block 34483729 and 409_994_416_458_000_000_000 wei at block 34483730, so the block charged
   34_266_000_000_000 wei against 34_266_000_000_000 wei owed by its sponsored txs: block verdict
-  MATCHED (the vault paid exactly what the receipts say it owed).
+  MATCHED (the vault paid exactly what the receipts say it owed, no registry write seen in the
+  block).
 
-audit --tx: 7 tx, 7 attributed clean, 0 with findings
+reservation vs settlement
+  Same call, same 34_266_000_000_000 wei settled: 534_770_000_000_000 wei of quota debited (tx
+  0x1dd67d81, gas limit 53477 x fee cap 10_000_000_000 wei) versus 75_386_000_000_000 wei (tx
+  0xcb7d98f3, 37693 x 2_000_000_000 wei): 7.1x less quota for the same work.
+
+audit --tx: 7 tx, 7 attributed with no findings, 0 with findings

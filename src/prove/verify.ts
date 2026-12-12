@@ -11,7 +11,7 @@ import { recoverTransactionAddress, keccak256 } from 'viem';
 import { Chain, REGISTRY_DEFAULT } from '../chain.js';
 import { runAudit } from '../engine.js';
 import { verifyRpcIdentity, type RpcTx53 } from '../codec53.js';
-import { Rpc } from '../rpc.js';
+import { ReplayMiss, hexQty, type Rpc } from '../rpc.js';
 import type { Hex } from '../types.js';
 import { groupWei, sameAddr } from '../util.js';
 import { SYSTEMIC_ERROR, type Ledger } from './send.js';
@@ -141,8 +141,28 @@ export async function runVerify(dir: string, rpc: Rpc, sponsorOverride?: Hex): P
   const t5 = by('T5');
   const boundary = [t1, t6, t2, t5].filter((r): r is VerifyRow => !!r && r.ok);
   const includedBoundary = boundary.filter((r) => r.observed !== 'NOT_INCLUDED' && r.observed !== 'REJECTED_BEFORE_INCLUSION');
+  // the plan was frozen (local clock) before the first own tx was included (chain clock): a hostile reviewer cannot be told
+  // the plan was written afterwards unless the two clocks disagree by more than the gap shown here
+  let freezeOk = false;
+  let freezeDetail = 'no included tx';
+  const frozenAt = (JSON.parse(planRaw.toString('utf8')) as { frozenAt?: string }).frozenAt;
+  if (blocks.length && frozenAt) {
+    try {
+      const b = await rpc.call<{ timestamp?: string } | null>('eth_getBlockByNumber', [hexQty(blocks[0]!), true]);
+      if (b?.timestamp) {
+        const chainSec = Number(BigInt(b.timestamp));
+        const frozenSec = Date.parse(frozenAt) / 1000;
+        freezeOk = frozenSec < chainSec;
+        freezeDetail = `plan frozen ${frozenAt} (local clock) ${freezeOk ? 'before' : 'NOT before'} block ${blocks[0]} at ${new Date(chainSec * 1000).toISOString()} (chain clock)`;
+      } else freezeDetail = `block ${blocks[0]} has no timestamp`;
+    } catch (e) {
+      if (e instanceof ReplayMiss) misses.push(`eth_getBlockByNumber ${hexQty(blocks[0]!)}`);
+      freezeDetail = `block ${blocks[0]} could not be read`;
+    }
+  }
   const gates = [
     { name: 'frozen plan.json matches the ledger sha256', ok: planShaOk, detail: ledger.planSha256 },
+    { name: 'the plan was frozen before the first own tx was included', ok: freezeOk, detail: freezeDetail },
     { name: 'the run was not stopped by a systemic sponsor error', ok: !ledger.blocked, detail: ledger.blocked ?? 'not blocked' },
     { name: 'Account B control tx: sponsored, included, status 1', ok: !!t0, detail: t0 ? `${t0.id} ${t0.hash}` : 'none' },
     { name: '>= 2 boundary cases with confirmed receipts (T1 and T6 are the guaranteed pair; an included T2/T5 decline also counts)', ok: includedBoundary.length >= 2, detail: includedBoundary.map((r) => `${r.id}=${r.observed}`).join(', ') || 'none' },
