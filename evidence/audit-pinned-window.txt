@@ -1,0 +1,255 @@
+block    tx         verdict                       fee obligation (wei)        reserved (wei) tier
+34256292 0x8e1b1529 SPONSORED_OK                    34_266_000_000_000 1_500_000_000_000_000 VERIFIED
+block 34256292  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34256368 0x6191a074 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0x15f9ee: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34256368  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34256492 0x62cbe53c SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34256492  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34256508 0x3faced7d APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0x35c2a1: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34256508  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34260336 0x89910b06 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_200_000_000_000_000 VERIFIED
+    0xe2b8cc: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_200_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34260336  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34260342 0x63e0e719 SPONSORED_OK                    34_266_000_000_000   493_830_000_000_000 VERIFIED
+block 34260342  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34260398 0x88504ea8 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_000_000_000_000_000 VERIFIED
+    0x761902: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_000_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34260398  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34260413 0x5cebbed1 SPONSORED_OK                    34_266_000_000_000   700_000_000_000_000 VERIFIED
+block 34260413  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34260636 0x9110cedf SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34260636  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34260685 0x6ade9cf5 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0xae7719: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34260685  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34261427 0x1116cd05 SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34261427  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34261453 0x261a48a1 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0x7a93b1: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34261453  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34261607 0x2775d70c SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34261607  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34261628 0x6691f8ea APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0x8a34ad: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34261628  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34261710 0x8b0f7bdc SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34261710  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34261737 0x7ab20ea0 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0xec7c73: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34261737  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34262034 0x8f1a36d1 SPONSORED_OK                    34_266_000_000_000   512_490_000_000_000 VERIFIED
+block 34262034  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34262065 0x879ef504 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0x8d37b6: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34262065  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34262193 0x0b54d5ff SPONSORED_OK                    34_266_000_000_000   512_490_000_000_000 VERIFIED
+block 34262193  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34262312 0xaaa0eb5c SPONSORED_OK                    34_266_000_000_000   150_000_000_000_000 VERIFIED
+block 34262312  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34262344 0x2df9349e APPROVED_TARGET_REVERTED        34_233_000_000_000   150_000_000_000_000 VERIFIED
+    0x072124: the call reverted (receipt status 0) but the sponsor had approved it:
+    150_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34262344  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34265004 0x2c8a8cda APPROVED_TARGET_REVERTED        34_233_000_000_000   150_000_000_000_000 VERIFIED
+    0x8a34ad: the call reverted (receipt status 0) but the sponsor had approved it:
+    150_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34265004  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34266177 0xb388f8a3 SPONSORED_OK                    34_266_000_000_000   330_000_000_000_000 VERIFIED
+block 34266177  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34266191 0xe40e8409 APPROVED_TARGET_REVERTED        34_233_000_000_000   330_000_000_000_000 VERIFIED
+    0x6b1762: the call reverted (receipt status 0) but the sponsor had approved it:
+    330_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34266191  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34266214 0xdd52d5e4 SPONSORED_OK                    34_266_000_000_000   330_000_000_000_000 VERIFIED
+block 34266214  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34269356 0x3cca924b SPONSORED_OK                    34_266_000_000_000   121_508_000_000_000 VERIFIED
+block 34269356  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34269371 0x9d8d7585 APPROVED_TARGET_REVERTED        34_233_000_000_000   400_000_000_000_000 VERIFIED
+    0xf072a5: the call reverted (receipt status 0) but the sponsor had approved it:
+    400_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34269371  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34269423 0xdc605727 SPONSORED_OK                    34_266_000_000_000   121_508_000_000_000 VERIFIED
+block 34269423  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34270218 0xe73ff992 SPONSORED_OK                    34_266_000_000_000    44_000_000_000_000 VERIFIED
+block 34270218  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34270262 0xc604389f APPROVED_TARGET_REVERTED        34_233_000_000_000    60_000_000_000_000 VERIFIED
+    0x42360c: the call reverted (receipt status 0) but the sponsor had approved it:
+    60_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34270262  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34271051 0x197418cf SPONSORED_OK                    34_266_000_000_000   330_000_000_000_000 VERIFIED
+block 34271051  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34271063 0x5a9d12f1 APPROVED_TARGET_REVERTED        34_233_000_000_000   330_000_000_000_000 VERIFIED
+    0x6b1762: the call reverted (receipt status 0) but the sponsor had approved it:
+    330_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34271063  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34271097 0x012fe152 SPONSORED_OK                    34_266_000_000_000   330_000_000_000_000 VERIFIED
+block 34271097  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34277243 0xa9f0a63f SPONSORED_OK                    34_266_000_000_000    53_476_000_000_000 VERIFIED
+block 34277243  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34277296 0x7e7be188 APPROVED_TARGET_REVERTED        34_233_000_000_000    80_000_000_000_000 VERIFIED
+    0x2e9642: the call reverted (receipt status 0) but the sponsor had approved it:
+    80_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34277296  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34277324 0xa53e5054 RESERVED_WITHOUT_SPONSORED_TX                    -    60_000_000_000_000 VERIFIED
+    0x2e9642: direct willPay call reserved 60_000_000_000_000 wei of budget; no sponsored tx, so
+    nothing settles from the vault
+block 34277324  vault charged 0  owed 0  MATCHED  (owed = 0)
+34277366 0x17280c5f SPONSORED_OK                    34_266_000_000_000    53_476_000_000_000 VERIFIED
+block 34277366  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34277749 0x9888a126 SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34277749  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34277762 0xe54f3caa APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0xcaa90e: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34277762  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34287058 0x22f9533d SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34287058  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34287078 0x1f4d43ad APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0xeed3ca: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34287078  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34293985 0x257a4779 SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34293985  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34293994 0x406e6c1a APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0x690925: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34293994  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34297941 0xe00fa990 SPONSORED_OK                    34_266_000_000_000   128_000_000_000_000 VERIFIED
+block 34297941  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34297966 0x9f3c3b00 SPONSORED_OK                    34_266_000_000_000   128_000_000_000_000 VERIFIED
+block 34297966  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34298014 0x542914f8 APPROVED_TARGET_REVERTED        34_233_000_000_000   400_000_000_000_000 VERIFIED
+    0x25f96f: the call reverted (receipt status 0) but the sponsor had approved it:
+    400_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34298014  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34298018 0x5d587e83 RESERVED_WITHOUT_SPONSORED_TX                    -   400_000_000_000_000 VERIFIED
+    0x25f96f: direct willPay call reserved 400_000_000_000_000 wei of budget; no sponsored tx, so
+    nothing settles from the vault
+block 34298018  vault charged 0  owed 0  MATCHED  (owed = 0)
+34298032 0xf5ab3727 SPONSORED_OK                    34_266_000_000_000   128_000_000_000_000 VERIFIED
+34298032 0xfda4b6d7 SPONSORED_OK                    34_266_000_000_000   128_000_000_000_000 VERIFIED
+block 34298032  vault charged 68_532_000_000_000  owed 68_532_000_000_000  MATCHED
+34298651 0xe4d67ac1 SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34298651  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34298673 0x0fe09c87 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0x7e06b6: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34298673  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34298684 0xff18ec2d SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34298684  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34303859 0x934d81e3 SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34303859  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34303916 0xccc99d5f APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0xe6042e: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34303916  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34304605 0x73c89338 SPONSORED_OK                    34_266_000_000_000   128_000_000_000_000 VERIFIED
+block 34304605  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34307225 0x97c8bfad SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34307225  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34308380 0x29b9ddb6 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0x458022: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34308380  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34309332 0x18b9c15e APPROVED_TARGET_REVERTED        34_233_000_000_000 1_200_000_000_000_000 VERIFIED
+    0xc3d5b3: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_200_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34309332  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34309346 0x62ad4c3e SPONSORED_OK                    34_266_000_000_000   493_820_000_000_000 VERIFIED
+block 34309346  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34309479 0x180ca318 SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34309479  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34309618 0x2728544a APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0x64d7a5: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34309618  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34311194 0x1156356b SPONSORED_OK                    34_266_000_000_000   493_820_000_000_000 VERIFIED
+block 34311194  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34311217 0xd79277e7 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_200_000_000_000_000 VERIFIED
+    0xc3d5b3: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_200_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34311217  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34312009 0x037a27fb SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34312009  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34312044 0x1be2dc50 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0x747f11: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34312044  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34313241 0x05f02b1c SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34313241  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34314384 0x2ac7960e SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34314384  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34314802 0xee4a1559 SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34314802  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34314839 0x38119519 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0x777240: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34314839  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34314861 0x4942e1d9 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0xbc9004: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34314861  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34314872 0x4300d6c9 SPONSORED_OK                    34_266_000_000_000   330_000_000_000_000 VERIFIED
+block 34314872  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34314875 0x5d25772d RESERVED_WITHOUT_SPONSORED_TX                    -   534_770_000_000_000 VERIFIED
+    0xbc9004: direct willPay call reserved 534_770_000_000_000 wei of budget; no sponsored tx, so
+    nothing settles from the vault
+block 34314875  vault charged 0  owed 0  MATCHED  (owed = 0)
+34314883 0xbd4cdb73 APPROVED_TARGET_REVERTED        34_233_000_000_000   330_000_000_000_000 VERIFIED
+    0x6b1762: the call reverted (receipt status 0) but the sponsor had approved it:
+    330_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34314883  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34314890 0x8db355a3 SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34314890  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34314907 0x47e53cba SPONSORED_OK                    34_266_000_000_000   330_000_000_000_000 VERIFIED
+block 34314907  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34318297 0x2e750f6e SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34318297  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34318311 0x360331d8 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0x298797: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34318311  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34319122 0x8b81ee51 SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34319122  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34319136 0xcf0e6e83 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0x5655f0: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34319136  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34326029 0x85898119 SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34326029  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34326040 0xa9a2efc5 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0x5ef514: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34326040  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34332048 0x0c621624 SPONSORED_OK                    34_266_000_000_000    73_732_000_000_000 VERIFIED
+block 34332048  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34332419 0x9c3a2ca2 SPONSORED_OK                    34_266_000_000_000    68_532_000_000_000 VERIFIED
+block 34332419  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34332890 0x0ee46b6f APPROVED_TARGET_REVERTED        34_265_000_000_000    68_530_000_000_000 VERIFIED
+    0xbc9004: the call reverted (receipt status 0) but the sponsor had approved it:
+    68_530_000_000_000 wei reserved, vault still owes 34_265_000_000_000 wei
+block 34332890  vault charged 34_265_000_000_000  owed 34_265_000_000_000  MATCHED
+34338563 0x6ddfe86f SPONSORED_OK                    34_266_000_000_000   534_770_000_000_000 VERIFIED
+block 34338563  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34338605 0x83685dae APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000 VERIFIED
+    0x53f494: the call reverted (receipt status 0) but the sponsor had approved it:
+    1_500_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34338605  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+
+vault book    82/82 blocks with sponsored fees MATCHED (+0 PARTIAL_DEBIT: charged < owed by the EIP short-vault rule)  charged 2_842_955_000_000_000 vs owed 2_842_955_000_000_000 wei  0 wei unexplained  |  0 NOT_RECONCILABLE (same-block vault write)  |  3 owed = 0 blocks (no sponsored fee: direct willPay and/or declines)
+budget book   reserved by sponsored txs 58_176_152_000_000_000  vs  their fee obligations 2_842_955_000_000_000 wei  ->  20.5x  |  direct willPay reservations 3 (994_770_000_000_000 wei, settle nothing)
+outcomes      48 SPONSORED_OK  35 APPROVED_TARGET_REVERTED  0 DECLINED_SENDER_PAID (0 VERIFIED / 0 INFERRED)  3 RESERVED_WITHOUT_SPONSORED_TX   [expected: brief/kit-documented]  0 UNRESOLVED
+discrepancies 0 UNEXPLAINED blocks  0 budget-book rows  0 doc-vs-chain rows (EIP text vs node behaviour)
+coverage      104000 blocks scanned, 85 with sponsor activity; declines outside activity blocks not scanned (name their blocks with --blocks N,M); tiers: 86 VERIFIED 0 INFERRED 0 UNOBSERVABLE
+next          node dist/cli.js size --sponsor 0xfa219F1493D5ee63cEbC266327E40F0A299D431B --sender 0x20225d6ff72bd6d2759a88eac365cec1eac9c4e4 --target 0x8c8bd92385a2945b1c9dc3e6e33b4b24e09c0983 --data 0xa444f5e90000000000000000000000000000000000000000000000000000000000000001   (row 0x8e1b1529: reserved 1_500_000_000_000_000 wei vs obligation 34_266_000_000_000 wei)
