@@ -129,3 +129,26 @@ describe('util', () => {
     expect(ratio1dp(1n, 0n)).toBeNull();
   });
 });
+
+describe('engine robustness', () => {
+  it('a block the node cannot return is a recorded miss, not a crash that loses the other blocks', async () => {
+    const f = (async (_u: unknown, init: { body: string }) => {
+      const b = JSON.parse(init.body);
+      return { status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id: b.id, result: null }) };
+    }) as unknown as typeof fetch;
+    const r = await runAudit({ chain: new Chain(new Rpc({ fetchImpl: f, sleep: async () => {} })), sponsor: CHALLENGE_SPONSOR, blocks: [111, 222] });
+    expect(r.misses.map((m) => m.what)).toEqual(['block 111: not found (pruned or not yet available)', 'block 222: not found (pruned or not yet available)']);
+    expect(r.blocks).toEqual([]);
+    expect(r.summary.cleanStatement).toBe(false); // nothing reconciled is never "0 wei unexplained"
+  });
+
+  it('--sender scope: the books cover whole blocks, only the ledger rows are filtered', async () => {
+    const sender = '0x15f9ee19fd0f3abd810a67d756eee494989cb092';
+    const all = await audit();
+    const scoped = await runAudit({ chain: new Chain(new Rpc({ cacheDir: FIX, replay: true })), sponsor: CHALLENGE_SPONSOR, blocks: BLOCKS, sender });
+    expect(scoped.rows.every((r) => r.sender === sender)).toBe(true);
+    expect(scoped.rows.length).toBeLessThan(all.rows.length);
+    expect(scoped.summary.outcomes.SPONSORED_OK).toBe(all.summary.outcomes.SPONSORED_OK); // counted over all rows
+    expect(scoped.summary.scopeSender).toBe(sender);
+  });
+});

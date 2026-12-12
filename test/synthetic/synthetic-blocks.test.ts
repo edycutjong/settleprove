@@ -3,7 +3,10 @@
  * negative control. No README or proof line may cite these as chain evidence.
  */
 import { describe, expect, it } from 'vitest';
-import { budgetDelta, reconcileBlock, summarize } from '../../src/reconcile.js';
+import { QUOTA_RESERVED_TOPIC } from '../../src/abi.js';
+import { classifyTx, unresolvedNoReceipt } from '../../src/classify.js';
+import { budgetDelta, reconcileBlock, solveSenderEquation, summarize } from '../../src/reconcile.js';
+import { footer } from '../../src/report.js';
 import type { Hex, TxRow, WriteCandidate } from '../../src/types.js';
 
 const SPONSOR = '0xfa219f1493d5ee63cebc266327e40f0a299d431b' as Hex;
@@ -117,5 +120,78 @@ describe('budget book (invariant 2)', () => {
     expect(budgetDelta(sender, 5n, 5n, []).ok).toBe(true);
     expect(budgetDelta(sender, 5n, 4n, []).ok).toBe(false);
     expect(budgetDelta(sender, null, 4n, []).ok).toBeNull();
+  });
+});
+
+describe('review round 1 fixes (synthetic inputs)', () => {
+  const sender = ('0x' + '22'.repeat(20)) as Hex;
+  const tx = (over: Record<string, unknown> = {}) => ({
+    hash: ('0x' + '11'.repeat(32)) as Hex, from: sender, to: ('0x' + '33'.repeat(20)) as Hex, type: '0x53' as Hex, nonce: '0x1' as Hex, input: '0xa444f5e9' as Hex,
+    value: '0x0' as Hex, gas: '0xc350' as Hex, maxFeePerGas: '0x3b9aca00' as Hex, maxPriorityFeePerGas: '0x0' as Hex, payer: SPONSOR, transactionIndex: '0x0' as Hex, ...over,
+  });
+  const qr = (sender_: string, nonce: number, reserved: bigint, remaining: bigint) => ({
+    address: SPONSOR, topics: [QUOTA_RESERVED_TOPIC, ('0x' + sender_.slice(2).padStart(64, '0')) as Hex, ('0x' + nonce.toString(16).padStart(64, '0')) as Hex],
+    data: ('0x' + reserved.toString(16).padStart(64, '0') + remaining.toString(16).padStart(64, '0')) as Hex, logIndex: '0x0' as Hex, transactionHash: ('0x' + '11'.repeat(32)) as Hex, blockNumber: '0x64' as Hex,
+  });
+  const receipt = (over: Record<string, unknown> = {}) => ({ transactionHash: ('0x' + '11'.repeat(32)) as Hex, transactionIndex: '0x0' as Hex, from: sender, to: null, status: '0x1' as Hex, gasUsed: '0x7d00' as Hex, effectiveGasPrice: '0x3b9aca00' as Hex, logs: [qr(sender, 1, 50_000_000_000_000n, 10n)], ...over });
+  const ctx = { sponsor: SPONSOR, registry: ('0x' + '69'.repeat(20)) as Hex, baseFeePerGas: 1_000_000_000n };
+
+  it('a settlement above the reservation cap (invariant 3) is a misparse: UNRESOLVED, never approved, never priced', () => {
+    const row = classifyTx(tx() as any, receipt({ gasUsed: '0xffff' }) as any, 100, ctx)!; // 65,535 gas > gas limit 50,000
+    expect(row.verdict).toBe('UNRESOLVED');
+    expect(row.feeObligationWei).toBeNull();
+    expect(row.notes.join()).toMatch(/invariant 3/);
+  });
+
+  it('a normal approved row stays SPONSORED_OK / VERIFIED with its obligation from the receipt', () => {
+    const row = classifyTx(tx() as any, receipt() as any, 100, ctx)!;
+    expect(row.verdict).toBe('SPONSORED_OK');
+    expect(row.tier).toBe('VERIFIED');
+    expect(row.feeObligationWei).toBe(32_000n * 1_000_000_000n);
+  });
+
+  it('a direct willPay row keeps tier VERIFIED even when the price is unavailable (its verdict never needs it)', () => {
+    const row = classifyTx(tx({ type: '0x2', payer: undefined }) as any, receipt({ effectiveGasPrice: undefined }) as any, 100, { ...ctx, baseFeePerGas: null })!;
+    expect(row.verdict).toBe('RESERVED_WITHOUT_SPONSORED_TX');
+    expect(row.tier).toBe('VERIFIED');
+  });
+
+  it('an unpriced approved row is labelled unavailable (not computed) and blocks the block as UNOBSERVABLE', () => {
+    const row = classifyTx(tx({ maxFeePerGas: undefined }) as any, receipt({ effectiveGasPrice: undefined }) as any, 100, { ...ctx, baseFeePerGas: null })!;
+    expect(row.effectiveGasPriceSource).toBe('unavailable');
+    expect(row.feeObligationWei).toBeNull();
+  });
+
+  it('a sponsor-naming tx without a receipt becomes an UNRESOLVED row, and the block drops to RECEIPT_ONLY', () => {
+    const row = unresolvedNoReceipt(tx() as any, 100);
+    expect(row.verdict).toBe('UNRESOLVED');
+    expect(row.notes).toContain('receipt missing');
+    const b = reconcileBlock({ block: 100, rows: [row], vaultBefore: 1000n, vaultAfter: 1000n, writeCandidates: [], budgetDeltas: [], otherTxs: [], sponsorAdminTx: false, incomplete: true });
+    expect(b.basis).toBe('RECEIPT_ONLY');
+    expect(b.verdict).toBeNull();
+    expect(b.owedZero).toBe(false);
+  });
+
+  it('an UNRESOLVED sponsor-naming row is never treated as a measured sender-paid fee (equation not attempted)', () => {
+    const t = tx({ gas: '0xc350' }) as any;
+    const r = receipt({ logs: [], status: '0x1' }) as any; // status 1, names the sponsor, no QuotaReserved -> UNRESOLVED
+    const row = classifyTx(t, r, 100, ctx)!;
+    expect(row.verdict).toBe('UNRESOLVED');
+    const eq = solveSenderEquation(sender, [t], new Map([[t.hash.toLowerCase(), r]]), new Map([[t.hash.toLowerCase(), row]]), SPONSOR, 100n, 90n);
+    expect(eq).toBeNull();
+  });
+
+  it('an unreadable budget blocks the "0 wei unexplained" statement', () => {
+    const ok = block({ before: 1000n, after: 700n });
+    const unreadable = { ...ok, budgetDeltas: [budgetDelta(sender, null, 5n, [])] };
+    const s = summarize({ sponsor: SPONSOR, from: 1, to: 2, blocksScanned: 2, rows: [row()], blocks: [unreadable] });
+    expect(s.cleanStatement).toBe(false);
+    expect(s.cleanBlockers.join()).toMatch(/budget could not be read/);
+  });
+
+  it('a sender-scoped footer says which blocks were read', () => {
+    const ok = block({ before: 1000n, after: 700n });
+    const s = summarize({ sponsor: SPONSOR, from: 1, to: 2, blocksScanned: 2, rows: [row()], blocks: [ok], scopeSender: sender });
+    expect(footer(s, { color: false }).find((l) => l.startsWith('coverage'))).toMatch(/scope: only blocks where 0x2222/);
   });
 });

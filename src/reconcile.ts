@@ -18,6 +18,8 @@ export function reconcileBlock(p: {
   budgetDeltas: BudgetDelta[];
   otherTxs: BlockRecord['otherTxs'];
   sponsorAdminTx: boolean;
+  /** a tx of the block had no readable receipt: the receipts cannot be trusted to be complete */
+  incomplete?: boolean;
 }): BlockRecord {
   const approved = p.rows.filter((r) => r.verdict === 'SPONSORED_OK' || r.verdict === 'APPROVED_TARGET_REVERTED');
   const unpriced = approved.some((r) => r.feeObligationWei === null);
@@ -35,8 +37,8 @@ export function reconcileBlock(p: {
   if (unpriced) {
     return { ...base, basis: 'UNOBSERVABLE', vaultBefore: p.vaultBefore, vaultAfter: p.vaultAfter, chargedWei: null, residualWei: null, verdict: null, tier: 'UNOBSERVABLE', owedZero: false };
   }
-  if (p.vaultBefore === null || p.vaultAfter === null) {
-    return { ...base, basis: 'RECEIPT_ONLY', vaultBefore: p.vaultBefore, vaultAfter: p.vaultAfter, chargedWei: null, residualWei: null, verdict: null, tier: 'INFERRED', owedZero: owed === 0n };
+  if (p.vaultBefore === null || p.vaultAfter === null || p.incomplete) {
+    return { ...base, basis: 'RECEIPT_ONLY', vaultBefore: p.vaultBefore, vaultAfter: p.vaultAfter, chargedWei: null, residualWei: null, verdict: null, tier: 'INFERRED', owedZero: false };
   }
   const charged = p.vaultBefore - p.vaultAfter;
   const residual = charged - owed;
@@ -65,7 +67,7 @@ export interface SenderEquation {
   /** which fee formula closed the equation for the sender-paid txs (null when there was nothing sender-paid) */
   formula: FeeFormula | null;
   closed: boolean;
-  /** per sender-paid tx hash: the charge under the closing formula (or gasUsed shape when open) */
+  /** per sender-paid tx hash: the charge under the closing formula (the gasUsed shape when the equation is open) */
   charges: Map<string, bigint>;
 }
 
@@ -89,7 +91,11 @@ export function solveSenderEquation(sender: string, txs: RpcTx[], receipts: Map<
     const sponsoredByUs = row && (row.verdict === 'SPONSORED_OK' || row.verdict === 'APPROVED_TARGET_REVERTED');
     let senderPays: boolean;
     if (!is53) senderPays = true;
-    else if (sameAddr(t.payer, sponsor)) senderPays = !sponsoredByUs; // a decline (or unresolved) is sender-paid
+    else if (sameAddr(t.payer, sponsor)) {
+      if (sponsoredByUs) senderPays = false;
+      else if (row?.verdict === 'DECLINED_SENDER_PAID') senderPays = true;
+      else return null; // UNRESOLVED: who paid is not known, so the equation is not attempted
+    }
     else if (sameAddr(t.payer, t.from)) senderPays = true;
     else if (status1) senderPays = false; // another sponsor settled it
     else return null; // another payer's failed tx: unknowable
@@ -168,18 +174,21 @@ export interface Summary {
   cleanStatement: boolean;
   cleanBlockers: string[];
   /** the approved row with the highest reserved/obligation ratio (feeds the `next` footer line) */
+  /** set when discovery was filtered to one sender: the footer states that only those blocks were read */
+  scopeSender: Hex | null;
   topRatioRow: { hash: Hex; to: Hex | null; sender: Hex; input: Hex; reservedWei: bigint; feeObligationWei: bigint } | null;
 }
 
-export function summarize(p: { sponsor: Hex; from: number | null; to: number | null; blocksScanned: number; rows: TxRow[]; blocks: BlockRecord[] }): Summary {
+export function summarize(p: { sponsor: Hex; from: number | null; to: number | null; blocksScanned: number; rows: TxRow[]; blocks: BlockRecord[]; scopeSender?: Hex | null }): Summary {
   const { rows, blocks } = p;
   const approved = rows.filter((r) => r.verdict === 'SPONSORED_OK' || r.verdict === 'APPROVED_TARGET_REVERTED');
   const direct = rows.filter((r) => r.verdict === 'RESERVED_WITHOUT_SPONSORED_TX');
   const decl = rows.filter((r) => r.verdict === 'DECLINED_SENDER_PAID');
   const settled = blocks.filter((b) => b.basis === 'SETTLEMENT_RECONCILED');
   const counted = settled.filter((b) => b.verdict === 'MATCHED' || b.verdict === 'PARTIAL_DEBIT');
-  const sumReserved = approved.reduce((a, r) => a + (r.reservedWei ?? 0n), 0n);
-  const sumObl = approved.reduce((a, r) => a + (r.feeObligationWei ?? 0n), 0n);
+  const priced = approved.filter((r) => r.feeObligationWei !== null);
+  const sumReserved = priced.reduce((a, r) => a + (r.reservedWei ?? 0n), 0n);
+  const sumObl = priced.reduce((a, r) => a + (r.feeObligationWei ?? 0n), 0n);
   const budgetRows = blocks.reduce((a, b) => a + b.budgetDeltas.filter((d) => d.ok === false && !b.sponsorAdminTx).length, 0);
   const unexplained = blocks.filter((b) => b.verdict === 'UNEXPLAINED');
   const tiers = { VERIFIED: 0, INFERRED: 0, UNOBSERVABLE: 0 };
@@ -190,9 +199,11 @@ export function summarize(p: { sponsor: Hex; from: number | null; to: number | n
   if (blocks.some((b) => b.verdict !== null && b.verdict !== 'MATCHED' && b.verdict !== 'PARTIAL_DEBIT')) blockers.push('a block is NOT_RECONCILABLE or UNEXPLAINED');
   if (unresolved > 0) blockers.push('an UNRESOLVED tx row');
   if (budgetRows > 0) blockers.push('a budget-book discrepancy');
+  if (blocks.some((b) => b.budgetDeltas.some((d) => d.ok === null))) blockers.push('a budget could not be read');
   if (blocks.length === 0) blockers.push('no activity block was reconciled');
   let top: Summary['topRatioRow'] = null;
-  for (const r of approved) {
+  // only calls that SUCCEEDED can be re-sized (`size` bisects a succeeding call; a reverted one has no smallest gas)
+  for (const r of approved.filter((x) => x.verdict === 'SPONSORED_OK')) {
     if (r.reservedWei === null || r.feeObligationWei === null || r.feeObligationWei === 0n) continue;
     if (top === null || r.reservedWei * top.feeObligationWei > top.reservedWei * r.feeObligationWei) {
       top = { hash: r.hash, to: r.to, sender: r.sender, input: r.input, reservedWei: r.reservedWei, feeObligationWei: r.feeObligationWei };
@@ -233,6 +244,7 @@ export function summarize(p: { sponsor: Hex; from: number | null; to: number | n
     discrepancies: { unexplainedBlocks: unexplained.length, budgetRows, docVsChainRows: decl.length > 0 ? 1 : 0 },
     cleanStatement: blockers.length === 0,
     cleanBlockers: blockers,
+    scopeSender: p.scopeSender ?? null,
     topRatioRow: top,
   };
 }

@@ -57,12 +57,13 @@ export function classifyTx(tx: RpcTx, receipt: RpcReceipt, block: number, ctx: C
   const status: 0 | 1 = receipt.status.toLowerCase() === '0x1' ? 1 : 0;
   const gasUsed = big(receipt.gasUsed);
   let tier: TxRow['tier'] = 'VERIFIED';
+  let priceTier: TxRow['tier'] = 'VERIFIED'; // applies only to rows whose verdict needs the price (approved sponsored txs)
   if (price === null) {
     notes.push('effectiveGasPrice unavailable');
-    tier = 'UNOBSERVABLE';
+    priceTier = 'UNOBSERVABLE';
   } else if (price.source === 'computed') {
     notes.push('effectiveGasPrice computed');
-    tier = 'INFERRED';
+    priceTier = 'INFERRED';
   }
 
   const mine = events.filter((e) => sameAddr(e.sender, tx.from) && e.nonce === big(tx.nonce));
@@ -95,8 +96,16 @@ export function classifyTx(tx: RpcTx, receipt: RpcReceipt, block: number, ctx: C
     tier = 'UNOBSERVABLE';
   }
 
-  const approved = verdict === 'SPONSORED_OK' || verdict === 'APPROVED_TARGET_REVERTED';
+  let approved = verdict === 'SPONSORED_OK' || verdict === 'APPROVED_TARGET_REVERTED';
   const gasPrice = price?.price ?? 0n;
+  if (approved) tier = priceTier;
+  // invariant 3: settlement never exceeds the reservation cap; a violation means a misparse, so the row is not trusted
+  if (price && tx.maxFeePerGas !== undefined && gasUsed * price.price > big(tx.gas) * big(tx.maxFeePerGas)) {
+    notes.push('invariant 3 violated: gasUsed x effectiveGasPrice exceeds gasLimit x maxFeePerGas (misparse)');
+    verdict = 'UNRESOLVED';
+    tier = 'UNOBSERVABLE';
+  }
+  if (verdict === 'UNRESOLVED') { tier = 'UNOBSERVABLE'; approved = false; }
   return {
     kind: 'tx',
     hash: tx.hash,
@@ -113,8 +122,8 @@ export function classifyTx(tx: RpcTx, receipt: RpcReceipt, block: number, ctx: C
     maxFeePerGas: tx.maxFeePerGas !== undefined ? big(tx.maxFeePerGas) : null,
     gasUsed,
     effectiveGasPrice: gasPrice,
-    effectiveGasPriceSource: price?.source ?? 'computed',
-    feeObligationWei: approved && price ? gasUsed * gasPrice : null,
+    effectiveGasPriceSource: price?.source ?? 'unavailable',
+    feeObligationWei: approved && verdict !== 'UNRESOLVED' && price ? gasUsed * gasPrice : null,
     reservedWei,
     remainingWei,
     verdict,
@@ -144,4 +153,15 @@ export function findWriteCandidates(block: RpcBlock, receipts: Map<string, RpcRe
     if (reason) out.push({ hash: tx.hash, selector: sel, reason });
   }
   return out;
+}
+
+/** A tx that names the sponsor but whose receipt could not be read: the spec makes it UNRESOLVED, never silently absent. */
+export function unresolvedNoReceipt(tx: RpcTx, block: number): TxRow {
+  return {
+    kind: 'tx', hash: tx.hash, block, index: num(tx.transactionIndex), sender: tx.from.toLowerCase() as Hex, type: tx.type,
+    payer: tx.payer ? (tx.payer.toLowerCase() as Hex) : null, to: tx.to ? (tx.to.toLowerCase() as Hex) : null, selector: selectorOf(tx.input), input: tx.input,
+    status: 0, gasLimit: big(tx.gas), maxFeePerGas: tx.maxFeePerGas !== undefined ? big(tx.maxFeePerGas) : null, gasUsed: 0n, effectiveGasPrice: 0n,
+    effectiveGasPriceSource: 'unavailable', feeObligationWei: null, reservedWei: null, remainingWei: null, verdict: 'UNRESOLVED', tier: 'UNOBSERVABLE',
+    senderBalanceDeltaWei: null, senderChargeWei: null, feeFormula: null, notes: ['receipt missing'],
+  };
 }

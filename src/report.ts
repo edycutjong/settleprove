@@ -117,8 +117,9 @@ export function footer(s: Summary, st: Style): string[] {
   const o = s.outcomes;
   const outcomes = `outcomes      ${o.SPONSORED_OK} SPONSORED_OK  ${o.APPROVED_TARGET_REVERTED} APPROVED_TARGET_REVERTED  ${o.DECLINED_SENDER_PAID.verified + o.DECLINED_SENDER_PAID.inferred} DECLINED_SENDER_PAID (${o.DECLINED_SENDER_PAID.verified} VERIFIED / ${o.DECLINED_SENDER_PAID.inferred} INFERRED)  ${o.RESERVED_WITHOUT_SPONSORED_TX} RESERVED_WITHOUT_SPONSORED_TX   [expected: brief/kit-documented]  ${o.UNRESOLVED} UNRESOLVED`;
   const d = s.discrepancies;
-  const disc = `discrepancies ${d.unexplainedBlocks} UNEXPLAINED blocks${d.unexplainedBlocks ? ' (unconfirmed: run scripts/recompute-block.mjs)' : ''}  ${d.budgetRows} budget-book rows  ${d.docVsChainRows} doc-vs-chain rows (see docs/FINDINGS.md)`;
-  const cov = `coverage      ${s.blocksScanned} blocks scanned, ${s.activityBlocks} with sponsor activity; declines outside activity blocks not scanned (use --tx); tiers: ${s.tiers.VERIFIED} VERIFIED ${s.tiers.INFERRED} INFERRED ${s.tiers.UNOBSERVABLE} UNOBSERVABLE`;
+  const disc = `discrepancies ${d.unexplainedBlocks} UNEXPLAINED blocks${d.unexplainedBlocks ? ' (unconfirmed: run scripts/recompute-block.mjs)' : ''}  ${d.budgetRows} budget-book rows  ${d.docVsChainRows} doc-vs-chain rows (EIP text vs node behaviour)`;
+  const scope = s.scopeSender ? ` scope: only blocks where ${short(s.scopeSender, 6)} reserved quota were read, so the books above cover those blocks only;` : '';
+  const cov = `coverage      ${s.blocksScanned} blocks scanned, ${s.activityBlocks} with sponsor activity;${scope} declines outside activity blocks not scanned (name their blocks with --blocks N,M); tiers: ${s.tiers.VERIFIED} VERIFIED ${s.tiers.INFERRED} INFERRED ${s.tiers.UNOBSERVABLE} UNOBSERVABLE`;
   const t = s.topRatioRow;
   const next = t && t.to
     ? `next          node dist/cli.js size --sponsor ${s.sponsor} --sender ${t.sender} --target ${t.to} --data ${t.input}   (row ${short(t.hash)}: reserved ${groupWei(t.reservedWei)} wei vs obligation ${groupWei(t.feeObligationWei)} wei)`

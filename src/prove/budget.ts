@@ -1,6 +1,6 @@
 /**
- * Quota caps of build-plan section 2, as constants and pure checks. The send path is not built in this phase, but the
- * planner already refuses a plan that breaks a cap, so the caps are enforced in code before any later send exists.
+ * Quota caps of build-plan section 2, as constants and pure checks. The send path is not built in this phase; the
+ * dry-run planner already reports a plan that breaks a cap (exit 1), and `checkCaps` is what a later send must pass.
  */
 export const CAPS = {
   /** type-0x53 sends T0-T5 */
@@ -61,7 +61,7 @@ export function checkCaps(sends: CapSend[]): CapReport {
 
 export interface NonceBaseline { A: bigint; B: bigint; C: bigint }
 
-/** Chain-derived guard: nonce deltas since the earliest snapshot for these accounts (a reviewer's accounts have their own). */
+/** Chain-derived guard (used by the send path, unit-tested here): nonce deltas since the earliest snapshot for these accounts (a reviewer's accounts have their own). */
 export function checkNonceDeltas(baseline: NonceBaseline, now: NonceBaseline): string[] {
   const dA = Number(now.A - baseline.A);
   const dB = Number(now.B - baseline.B);

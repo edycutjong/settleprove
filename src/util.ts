@@ -2,7 +2,6 @@ import type { Hex } from './types.js';
 
 export const big = (h: string | undefined | null): bigint => (h === undefined || h === null || h === '0x' ? 0n : BigInt(h));
 export const num = (h: string): number => Number(BigInt(h));
-export const lower = (a: string): string => a.toLowerCase();
 export const sameAddr = (a: string | null | undefined, b: string): boolean => a !== null && a !== undefined && a.toLowerCase() === b.toLowerCase();
 
 /** `34266000000000` -> `34_266_000_000_000` (right-alignment is the caller's job). */
@@ -29,12 +28,6 @@ export const topicAddr = (t: string): Hex => `0x${t.slice(-40)}` as Hex;
 
 export function pad32(h: string): string {
   return h.replace(/^0x/, '').padStart(64, '0');
-}
-
-/** Wei -> PROS string with 9 decimals (for --ci beside the exact wei). */
-export function pros(wei: bigint): string {
-  const s = wei.toString().padStart(19, '0');
-  return `${s.slice(0, -18)}.${s.slice(-18, -9)}`;
 }
 
 export const jsonReplacer = (_k: string, v: unknown): unknown => (typeof v === 'bigint' ? v.toString() : v);

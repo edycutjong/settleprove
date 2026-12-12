@@ -82,7 +82,7 @@ export interface TxRow {
   maxFeePerGas: bigint | null;
   gasUsed: bigint;
   effectiveGasPrice: bigint;
-  effectiveGasPriceSource: 'receipt' | 'computed';
+  effectiveGasPriceSource: 'receipt' | 'computed' | 'unavailable';
   /** gasUsed x effectiveGasPrice, set only for approved sponsored txs (the vault-side obligation) */
   feeObligationWei: bigint | null;
   reservedWei: bigint | null;

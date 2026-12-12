@@ -5,7 +5,7 @@ import { Rpc } from '../rpc.js';
 import { groupWei, jsonReplacer } from '../util.js';
 import type { Hex } from '../types.js';
 import { Usage, isAddr, rpcLabel } from '../common.js';
-import { buildPlan, REFERENCE_APP_DEFAULT, type PlanResult } from './plan.js';
+import { buildPlan, REFERENCE_APP_DEFAULT, runData, type PlanResult } from './plan.js';
 import { CAPS } from './budget.js';
 
 const gwei = (w: bigint): string => `${w / 1_000_000_000n}.${(w % 1_000_000_000n).toString().padStart(9, '0').replace(/0+$/, '') || '0'}`;
@@ -74,7 +74,7 @@ export async function cmdProve(argv: string[]): Promise<number> {
   const reference = (process.env.PHAROS_REFERENCE_APP || REFERENCE_APP_DEFAULT) as string;
   if (!isAddr(reference)) throw new Usage('PHAROS_REFERENCE_APP must be a 20-byte hex address');
   const popPath = v.population ?? (existsSync('evidence/audit-pinned-window.jsonl') ? 'evidence/audit-pinned-window.jsonl' : undefined);
-  const t0Data = '0xa444f5e90000000000000000000000000000000000000000000000000000000000000001';
+  const t0Data = runData(1n);
   const floor = popPath ? populationFloor(popPath, t0Data) : null;
   const rpc = new Rpc({ url: v.rpc ?? process.env.PHAROS_RPC_URL });
   const plan = await buildPlan(rpc, { A, B, C: addr('PHAROS_ADDR_C'), sponsor: sponsor as Hex, reference: reference as Hex }, { populationFloor: floor });

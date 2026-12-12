@@ -53,7 +53,7 @@ export interface Preflight {
 
 export interface PlanResult { sponsor: Hex; reference: Hex; size: SizePlan; rows: PlanRow[]; caps: CapReport; preflight: Preflight; t6GasEstimate: bigint | null; populationFloor: bigint | null }
 
-const runData = (n: bigint): Hex => `${SELECTORS.run}${n.toString(16).padStart(64, '0')}` as Hex;
+export const runData = (n: bigint): Hex => `${SELECTORS.run}${n.toString(16).padStart(64, '0')}` as Hex;
 const callOk = async (rpc: Rpc, body: Record<string, unknown>, block: string): Promise<{ ok: boolean; err: string | null; out: string | null }> => {
   try { return { ok: true, err: null, out: await rpc.call<string>('eth_call', [body, block]) }; }
   catch (e) { if (e instanceof RpcError) return { ok: false, err: e.message, out: null }; throw e; }
@@ -98,7 +98,7 @@ export async function buildPlan(rpc: Rpc, env: PlanEnv, opts: { populationFloor?
       const call = await callOk(rpc, payerCall({ from: sender, to: c.calls[0]!.to, data: c.calls[0]!.data, value: c.calls[0]!.value }, env.sponsor, c.gasLimit, c.maxFeePerGas), block);
       const approved = check?.decision === 'Approved';
       if (kind === 'ok') { predictor = approved && call.ok ? 'ok' : `unexpected: ${check?.decision ?? 'error'} / eth_call ${call.ok ? 'ok' : 'reverts'}`; ok = approved && call.ok; }
-      else { predictor = approved && !call.ok ? 'would-revert' : `unexpected: ${check?.decision ?? 'error'} / eth_call ${call.ok ? 'succeeds' : 'reverts'}`; ok = approved && !call.ok; if (call.err) notes.push(`eth_call: ${call.err}`); }
+      else { predictor = approved && !call.ok ? 'would-revert' : `unexpected: ${check?.decision ?? 'error'} / eth_call ${call.ok ? 'succeeds' : 'reverts'}`; ok = approved && !call.ok; if (call.err) notes.push(`eth_call reverts, as predicted (node message: "${call.err.trim() || 'no reason string'}")`); }
     }
     rows.push({ id, account, sender, label, kind: '0x53', expect, expectApproved: approve, gasLimit: c.gasLimit, maxFeePerGas: c.maxFeePerGas, reserveWorstCaseWei: c.gasLimit * c.maxFeePerGas, check, predictor, predictorOk: ok, notes });
   };
@@ -130,7 +130,8 @@ export async function buildPlan(rpc: Rpc, env: PlanEnv, opts: { populationFloor?
 
   const capSends: CapSend[] = rows.map((r) => ({ id: r.id, account: r.account, kind: r.kind, expectApproved: r.expectApproved, reserveWorstCaseWei: r.reserveWorstCaseWei }));
   const caps = checkCaps(capSends);
-  const preflight = await buildPreflight(rpc, env, size, rows, block, problems);
+  const preflight = await buildPreflight(rpc, env, size, rows, caps, block, problems);
+  if (t6Gas === null) problems.push('eth_estimateGas for the T6 willPay tx failed: its own fee cannot be budgeted');
   return { sponsor: env.sponsor, reference: env.reference, size, rows, caps, preflight, t6GasEstimate: t6Gas, populationFloor: floor };
 }
 
@@ -142,7 +143,7 @@ async function accountState(rpc: Rpc, a: Hex, sponsor: Hex, block: string): Prom
   return { granted, remaining, nonce, balance };
 }
 
-async function buildPreflight(rpc: Rpc, env: PlanEnv, size: SizePlan, rows: PlanRow[], block: string, problems: string[]): Promise<Preflight> {
+async function buildPreflight(rpc: Rpc, env: PlanEnv, size: SizePlan, rows: PlanRow[], caps: CapReport, block: string, problems: string[]): Promise<Preflight> {
   const accounts: PreflightAccount[] = [];
   for (const [account, address] of [['A', env.A], ['B', env.B], ...(env.C ? [['C', env.C] as const] : [])] as const) {
     const s = await accountState(rpc, address, env.sponsor, block);
@@ -156,8 +157,8 @@ async function buildPreflight(rpc: Rpc, env: PlanEnv, size: SizePlan, rows: Plan
   for (const a of accounts) {
     if (a.account === 'C') continue;
     if (a.granted !== true) problems.push(`account ${a.account} (${a.address}) is not granted on sponsor ${env.sponsor}: pass --sponsor with the sponsor your accounts are granted on`);
-    const need = a.account === 'A' ? CAPS.reservedWeiA : CAPS.reservedWeiB;
-    if (a.granted && a.remainingBudgetWei !== null && a.remainingBudgetWei < need) problems.push(`account ${a.account} remaining budget ${a.remainingBudgetWei} wei is below the plan's worst-case reservation cap ${need} wei`);
+    const need = caps.reservedWei[a.account];
+    if (a.granted && a.remainingBudgetWei !== null && a.remainingBudgetWei < need) problems.push(`account ${a.account} remaining budget ${a.remainingBudgetWei} wei is below the plan's worst-case reservation sum ${need} wei`);
     if (a.balanceWei < worst[a.account]) problems.push(`account ${a.account} native balance ${a.balanceWei} wei is below the worst-case sender-paid fees ${worst[a.account]} wei`);
   }
   const tx = await rpc.call<{ payer?: string } | null>('eth_getTransactionByHash', [KNOWN_0X53_TX]);

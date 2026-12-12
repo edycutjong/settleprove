@@ -17,6 +17,7 @@ const HELP = `settleprove - read-only fee-attribution reconciler for Pharos type
 usage:
   settleprove audit --from-block N --to-block M [--sponsor 0x..] [--sender 0x..] [--cache-dir D | --replay D]
                     [--jsonl FILE] [--ci] [--no-color] [--strict] [--footer-only]
+  settleprove audit --blocks N,M,...   read exactly these blocks (e.g. to see declines outside activity blocks)
   settleprove size  --sender 0x.. --target 0x.. --data 0x.. [--sponsor 0x..] [--margin 0.10] [--k 2] [--ci]
   settleprove prove [--ci]            dry-run plan + reviewer preflight (read-only, needs PHAROS_ADDR_A/B only)
 
@@ -65,7 +66,8 @@ async function cmdAudit(argv: string[]): Promise<number> {
     if (to < from) throw new Usage('--to-block is below --from-block');
   }
   const chain = new Chain(rpc);
-  const concurrency = v.concurrency ? Number(v.concurrency) : 4;
+  const concurrency = v.concurrency !== undefined ? Number(v.concurrency) : 4;
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 32) throw new Usage('--concurrency must be an integer from 1 to 32');
   const showProgress = !v.ci && process.stderr.isTTY === true;
   const res = await runAudit({
     chain, sponsor, registry, from, to, blocks, sender: v.sender as Hex | undefined, concurrency,
