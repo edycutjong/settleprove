@@ -1,6 +1,6 @@
 # Audit runs over the real Atlantic traffic (read-only, no keys, no quota)
 
-Both runs are `settleprove audit` against the ChallengeSponsor `0xfa219F1493D5ee63cEbC266327E40F0A299D431B` on Pharos Atlantic (chain 688689), recorded live once into `evidence/rpc-cache` (`--cache-dir`), then re-rendered offline from that cache with the network blocked (`PHAROS_RPC_URL=http://127.0.0.1:9 ... --replay evidence/rpc-cache`). The text, JSONL and header files in this folder are the offline renders; `*.live-header.txt` is the header of the live recording run.
+Both runs are `settleprove audit` against the ChallengeSponsor `0xfa219F1493D5ee63cEbC266327E40F0A299D431B` on Pharos Atlantic (chain 688689), recorded live once into `evidence/rpc-cache` (`--cache-dir`), then rendered offline from that cache with the network blocked (`PHAROS_RPC_URL=http://127.0.0.1:9 ... --replay evidence/rpc-cache` instead of `--cache-dir`). The text, JSONL and `*.header.txt` files in this folder are those offline renders; `*.live-header.txt` is the header the live recording run printed (the live stdout was not kept; the renders were regenerated from the cache after the output format changed during code review).
 
 | | pinned window | later range |
 |---|---|---|
@@ -13,16 +13,16 @@ Both runs are `settleprove audit` against the ChallengeSponsor `0xfa219F1493D5ee
 | reserved-to-obligation ratio (sponsored only) | 20.5x | 14.0x |
 | direct `willPay` reservations | 3 (994,770,000,000,000 wei, settle nothing) | 0 |
 | `UNEXPLAINED` / `NOT_RECONCILABLE` / `PARTIAL_DEBIT` blocks, budget-book rows, `UNRESOLVED` rows | 0 / 0 / 0, 0, 0 | 0 / 0 / 0, 0, 0 |
-| declines found (they sit outside the activity blocks) | 0 | 0 |
+| declines in activity blocks (declines elsewhere were not scanned: they emit no log) | 0 | 0 |
 | tiers | 86 `VERIFIED` | 76 `VERIFIED` |
-| live recording | 906 requests including retries, about 10 minutes (client limit 450 per 5 minutes) | 805 requests including retries, about 10 minutes |
+| live recording | 906 requests including retries (client limit 450 per 5 minutes, so at least about 10 minutes) | 805 requests including retries (at least about 5 minutes) |
 
 Reading it honestly:
 
-- The vault book closes to the wei in every block with a sponsored fee: `lockedBalanceOf(sponsor)` at N-1 minus at N equals the sum of `gasUsed x effectiveGasPrice` of the approved txs in N. This reproduces, with the engine, the hand measurement the planning memo made on 11 Dec for the pinned window (85 activity blocks, 83 sponsored approvals of which 35 target-reverted, 3 direct `willPay`, sum reserved 59,170,922,000,000,000 wei = 58,176,152,000,000,000 + 994,770,000,000,000, fee obligations 2,842,955,000,000,000 wei).
+- The vault book closes to the wei in every block with a sponsored fee: `lockedBalanceOf(sponsor)` at N-1 minus at N equals the sum of `gasUsed x effectiveGasPrice` of the approved txs in N. For the pinned window the engine's sums equal the day-0 hand measurement kept in `kill-tests.json` (`sumReservedWei_all86Events` 59,170,922,000,000,000 wei = 58,176,152,000,000,000 sponsored + 994,770,000,000,000 direct `willPay`; 86 events, 83 sponsored approvals of which 35 target-reverted, 3 direct).
 - The ratio is a property of the traffic it covers, not of the sponsor: 20.5x in the pinned window, 14.0x in the later range, and individual txs range from 1.2x (a builder who already signs tightly) to 43.8x. It says nothing about traffic outside these two ranges.
-- A decline needs its block to be named (`--blocks`), because declines emit no log; both ranges show 0 declines in activity blocks.
-- Independent check: `scripts/recompute-block.mjs` (raw JSON-RPC + bigint, imports nothing from `src/`) recomputed 6 pinned-window blocks (`recompute-check-pinned.txt`) and 4 later-range blocks (`recompute-check-later.txt`); all 10 AGREE with the engine, including an approved-revert block and a two-tx block. This is a sample, not the whole range.
-- Replay: for both ranges a second offline render was compared with `cmp` against the committed text output and was byte-identical; the pinned-window live recording's stdout was also byte-identical to its first offline replay (the only later differences are the footer wording changed after code review: coverage and doc-vs-chain wording, and the `next` line choosing a succeeding call).
+- A decline needs its block to be named (`--blocks`), because declines emit no log, so the audit cannot see one outside an activity block: the 0 above is a count inside activity blocks, not a statement that no declines exist (one real decline, `0xfa9ebef3...`, sits in block 34,449,210 inside the later range's span and is read with `--blocks 34449210`; see `kill-tests.json` K8).
+- Independent check: `scripts/recompute-block.mjs` (raw JSON-RPC + bigint, imports nothing from `src/`, viem only for keccak) recomputed 6 pinned-window blocks (`recompute-check-pinned.txt`) and 4 later-range blocks (`recompute-check-later.txt`); all 10 AGREE with the engine, including an approved-revert block and a two-tx block. This is a sample, not the whole range.
+- Replay: `replay-cmp.txt` holds the commands and the `cmp` results of a second offline render of both ranges against the committed text and JSONL output (all IDENTICAL, stdout only: provenance sits in the stderr header).
 
 `size` and the `prove` dry run read the head and the live sponsor, so they cannot be replayed; their captured output is `size-T0.txt` / `size-T0.json` (T0 for account B, fee obligation anchored to the receipt of `0x62cbe53c...be6a`) and `prove-dryrun.txt` / `plan-dryrun-P1b.json`, each with its head block.

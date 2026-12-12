@@ -124,6 +124,7 @@ export interface SizePlan {
   kitDefault: { gasLimit: bigint; maxFeePerGas: bigint; gasSource: 'estimate x 1.2' | 'fallback'; preview: PaymentPreview | null; previewError: string | null };
   ours: { gasLimit: bigint; maxFeePerGas: bigint; preview: PaymentPreview | null; previewError: string | null; feeClamped: boolean; refused: string | null };
   obligation: { wei: bigint; source: 'receipt' | 'estimate'; gasUsed: bigint; price: bigint } | null;
+  likeHash: Hex | null;
   notes: string[];
 }
 
@@ -196,7 +197,7 @@ export async function computeSize(rpc: Rpc, inp: SizeInput): Promise<SizePlan> {
     block: head, baseFeeWei: baseFee, gasPriceWei: gasPrice, maxGasPriceWei, maxGasLimitPerTx, nonce, minGas: found?.gas ?? null, probes: found?.probes ?? 0,
     kitDefault: { gasLimit: kitGas, maxFeePerGas: kitFee, gasSource: est !== null && est > 0n ? 'estimate x 1.2' : 'fallback', preview: kp.p, previewError: kp.err },
     ours: { gasLimit: oursGas, maxFeePerGas: fee, preview: op.p, previewError: op.err, feeClamped: clamped, refused },
-    obligation, notes,
+    obligation, likeHash: inp.likeHash ?? null, notes,
   };
 }
 

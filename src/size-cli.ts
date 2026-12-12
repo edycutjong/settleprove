@@ -9,22 +9,28 @@ import { Usage, isAddr, isHex, rpcLabel } from './common.js';
 const gwei = (w: bigint): string => `${w / GWEI}.${(w % GWEI).toString().padStart(9, '0').replace(/0+$/, '') || '0'}`;
 
 export function renderSize(p: SizePlan, sponsor: Hex): string[] {
-  const line = (name: string, g: bigint, f: bigint, pv: SizePlan['kitDefault']['preview'], err: string | null): string =>
-    `${name.padEnd(13)} gasLimit ${g} x maxFee ${groupWei(f)} wei (${gwei(f)} gwei) = reserve ${groupWei(g * f)} wei` +
-    (pv ? `   sponsor checkPayment: ${pv.decision}, reserves ${groupWei(pv.reserveWei)} wei` : err ? `   checkPayment error: ${err}` : '');
-  const out = [line('kit-default', p.kitDefault.gasLimit, p.kitDefault.maxFeePerGas, p.kitDefault.preview, p.kitDefault.previewError)];
+  const row = (name: string, g: bigint, f: bigint, pv: SizePlan['kitDefault']['preview'], err: string | null): string => {
+    const reserve = pv?.reserveWei ?? g * f;
+    const q = pv ? pv.decision : err ? `error: ${err}` : 'not asked';
+    return `${name.padEnd(13)} ${String(g).padStart(8)}  ${gwei(f).padStart(13)}  ${groupWei(reserve).padStart(21)}  ${q}`;
+  };
+  const out = ['sponsor sizing of the same call   (kit-default = the starter kit\'s own sizing rule, read from its source)',
+    `${''.padEnd(13)} ${'gasLimit'.padStart(8)}  ${'maxFee (gwei)'.padStart(13)}  ${'reserve (wei)'.padStart(21)}  sponsor checkPayment`,
+    row('kit-default', p.kitDefault.gasLimit, p.kitDefault.maxFeePerGas, p.kitDefault.preview, p.kitDefault.previewError)];
   if (p.minGas === null) {
     out.push('settleprove   (no plan: the call fails with payer even at the sponsor gas cap)');
   } else {
-    out.push(line('settleprove', p.ours.gasLimit, p.ours.maxFeePerGas, p.ours.preview, p.ours.previewError));
+    out.push(row('settleprove', p.ours.gasLimit, p.ours.maxFeePerGas, p.ours.preview, p.ours.previewError));
     const r1 = p.kitDefault.preview?.reserveWei ?? p.kitDefault.gasLimit * p.kitDefault.maxFeePerGas;
     const r2 = p.ours.preview?.reserveWei ?? p.ours.gasLimit * p.ours.maxFeePerGas;
+    out.push(`predicted reservation falls ${headroom(r1, r2)}x: ${groupWei(r1)} -> ${groupWei(r2)} wei`);
     const s = p.obligation;
-    const sTxt = s ? `${groupWei(s.wei)} wei (${s.gasUsed} gas x ${groupWei(s.price)} wei, source: ${s.source})` : 'unknown';
-    out.push(`predicted reservation falls from ${groupWei(r1)} to ${groupWei(r2)} wei; the call's fee obligation is measured separately: ${sTxt}`);
-    if (s) out.push(`headroom R1/S = ${headroom(r1, s.wei)}x, R2/S = ${headroom(r2, s.wei)}x`);
+    if (s) {
+      out.push(`S = fee obligation (what the vault actually owes) ${groupWei(s.wei)} wei = ${s.gasUsed} gas x ${groupWei(s.price)} wei, source: ${s.source === 'receipt' ? `receipt of ${p.likeHash ? p.likeHash.slice(0, 10) : 'a prior tx'} (a measured run of the same call, not this sizing)` : 'estimate (smallest succeeding gas x current base fee)'}`);
+      out.push(`headroom reserve/S: kit-default ${headroom(r1, s.wei)}x, settleprove ${headroom(r2, s.wei)}x`);
+    }
     const room = p.baseFeeWei > 0n ? `${(p.ours.maxFeePerGas * 10n / p.baseFeeWei) / 10n}.${(p.ours.maxFeePerGas * 10n / p.baseFeeWei) % 10n}x` : 'n/a';
-    out.push(`base fee ${groupWei(p.baseFeeWei)} wei (${gwei(p.baseFeeWei)} gwei) at block ${p.block}, fee cap headroom ${room}, maxGasPriceOf ${gwei(p.maxGasPriceWei)} gwei${p.ours.feeClamped ? ' (fee clamped to it)' : ''}`);
+    out.push(`base fee ${gwei(p.baseFeeWei)} gwei at block ${p.block}, fee cap headroom ${room}, maxGasPriceOf ${gwei(p.maxGasPriceWei)} gwei${p.ours.feeClamped ? ' (fee clamped to it)' : ''}`);
     if (p.ours.refused) out.push(`REFUSED: ${p.ours.refused}`);
   }
   out.push(...p.notes.map((n) => `note: ${n}`));

@@ -1,6 +1,9 @@
-kit-default   gasLimit 53477 x maxFee 10_000_000_000 wei (10.0 gwei) = reserve 534_770_000_000_000 wei   sponsor checkPayment: Approved, reserves 534_770_000_000_000 wei
-settleprove   gasLimit 37693 x maxFee 2_000_000_000 wei (2.0 gwei) = reserve 75_386_000_000_000 wei   sponsor checkPayment: Approved, reserves 75_386_000_000_000 wei
-predicted reservation falls from 534_770_000_000_000 to 75_386_000_000_000 wei; the call's fee obligation is measured separately: 34_266_000_000_000 wei (34266 gas x 1_000_000_000 wei, source: receipt)
-headroom R1/S = 15.6x, R2/S = 2.2x
-base fee 1_000_000_000 wei (1.0 gwei) at block 34482858, fee cap headroom 2.0x, maxGasPriceOf 20.0 gwei
+sponsor sizing of the same call   (kit-default = the starter kit's own sizing rule, read from its source)
+              gasLimit  maxFee (gwei)          reserve (wei)  sponsor checkPayment
+kit-default      53477           10.0    534_770_000_000_000  Approved
+settleprove      37693            2.0     75_386_000_000_000  Approved
+predicted reservation falls 7.1x: 534_770_000_000_000 -> 75_386_000_000_000 wei
+S = fee obligation (what the vault actually owes) 34_266_000_000_000 wei = 34266 gas x 1_000_000_000 wei, source: receipt of 0x62cbe53c (a measured run of the same call, not this sizing)
+headroom reserve/S: kit-default 15.6x, settleprove 2.2x
+base fee 1.0 gwei at block 34483145, fee cap headroom 2.0x, maxGasPriceOf 20.0 gwei
 sponsor 0xfa219F1493D5ee63cEbC266327E40F0A299D431B; nothing was sent

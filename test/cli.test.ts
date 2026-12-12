@@ -23,7 +23,7 @@ describe('cli', () => {
     const b = run(['audit', '--blocks', BLOCKS, '--replay', FIX]);
     expect(a.status).toBe(0);
     expect(a.stdout).toBe(b.stdout);
-    expect(a.stdout).toMatch(/vault book +7\/3 blocks|vault book +3\/3 blocks/);
+    expect(a.stdout).toMatch(/vault book +3\/3 blocks with sponsored fees MATCHED/);
     expect(a.stderr).toMatch(/REPLAY \d+ cache hits/); // provenance lives in the stderr header only
     expect(a.stdout).not.toMatch(/REPLAY|LIVE/);
   });

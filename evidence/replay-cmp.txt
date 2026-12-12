@@ -1,0 +1,5 @@
+# second offline render vs the committed output (network blocked: PHAROS_RPC_URL=http://127.0.0.1:9)
+node dist/cli.js audit --from-block 34256218 --to-block 34360217 --replay evidence/rpc-cache --no-color  -> exit 0, stdout vs evidence/audit-pinned-window.txt: IDENTICAL
+node dist/cli.js audit --from-block 34256218 --to-block 34360217 --replay evidence/rpc-cache --ci  -> exit 0, stdout vs evidence/audit-pinned-window.jsonl: IDENTICAL
+node dist/cli.js audit --from-block 34360218 --to-block 34482000 --replay evidence/rpc-cache --no-color  -> exit 0, stdout vs evidence/audit-later-range.txt: IDENTICAL
+node dist/cli.js audit --from-block 34360218 --to-block 34482000 --replay evidence/rpc-cache --ci  -> exit 0, stdout vs evidence/audit-later-range.jsonl: IDENTICAL

@@ -5,7 +5,7 @@
  */
 import type { BlockRecord, Hex, TxRow } from './types.js';
 import type { Summary } from './reconcile.js';
-import { addrShort, groupWei, jsonReplacer, short } from './util.js';
+import { addrShort, groupWei, jsonReplacer, ratio1dp, short } from './util.js';
 
 export interface Style { color: boolean }
 const C = { green: '\x1b[32m', yellow: '\x1b[33m', dim: '\x1b[2m', red: '\x1b[31m', off: '\x1b[0m' };
@@ -21,10 +21,11 @@ const rpad = (s: string, n: number): string => s.padStart(n);
 
 export function header(p: { sponsor: Hex; from: number | null; to: number | null; basis: string; rpcHost: string; live: number; hits: number; replay: boolean }): string {
   const prov = p.replay ? `REPLAY ${p.hits} cache hits` : `LIVE ${p.live} requests (${p.hits} cache hits)`;
-  return `settleprove audit  sponsor ${addrShort(p.sponsor)}  blocks ${p.from} -> ${p.to}  basis ${p.basis}  rpc ${p.rpcHost}  ${prov}`;
+  return `settleprove audit  sponsor ${addrShort(p.sponsor)}  blocks ${p.from} -> ${p.to}  basis ${p.basis}  rpc ${p.replay ? 'none (replay)' : p.rpcHost}  ${prov}`;
 }
 
 export interface Layout { block: number; verdict: number; obligation: number; reserved: number }
+const RATIO_W = 7;
 const WIDTH = 100;
 
 /** Column widths from the rows actually printed (deterministic for a given row set, so replay output is identical). */
@@ -40,7 +41,7 @@ export function layout(rows: TxRow[]): Layout {
 }
 
 export function ledgerHeader(st: Style, l: Layout): string {
-  return paint(st, 'dim', [pad('block', l.block), pad('tx', 10), pad('verdict', l.verdict), rpad('fee obligation (wei)', l.obligation), rpad('reserved (wei)', l.reserved), 'tier'].join(' '));
+  return paint(st, 'dim', [pad('block', l.block), pad('tx', 10), pad('verdict', l.verdict), rpad('fee obligation (wei)', l.obligation), rpad('reserved (wei)', l.reserved), rpad('resv/obl', RATIO_W)].join(' '));
 }
 
 function wrap(text: string, indent: number): string[] {
@@ -54,16 +55,21 @@ function wrap(text: string, indent: number): string[] {
   return out.map((l) => ' '.repeat(indent) + l);
 }
 
+function ratioCell(r: TxRow): string {
+  if (r.reservedWei === null || r.feeObligationWei === null || r.feeObligationWei === 0n) return '-';
+  return `${ratio1dp(r.reservedWei, r.feeObligationWei)}x`;
+}
+
 export function rowLine(r: TxRow, st: Style, l: Layout): string {
   const obl = r.feeObligationWei !== null ? groupWei(r.feeObligationWei) : '-';
   const res = r.reservedWei !== null ? groupWei(r.reservedWei) : '-';
-  const line = [pad(String(r.block), l.block), pad(short(r.hash), 10), paint(st, VERDICT_COLOR[r.verdict] ?? 'dim', pad(r.verdict, l.verdict)), rpad(obl, l.obligation), rpad(res, l.reserved), paint(st, 'dim', r.tier)].join(' ');
+  const line = [pad(String(r.block), l.block), pad(short(r.hash), 10), paint(st, VERDICT_COLOR[r.verdict] ?? 'dim', pad(r.verdict, l.verdict)), rpad(obl, l.obligation), rpad(res, l.reserved), rpad(ratioCell(r), RATIO_W)].join(' ') + (r.tier === 'VERIFIED' ? '' : `  ${paint(st, 'dim', r.tier)}`);
   const note = rowNote(r);
   return note ? `${line}\n${paint(st, 'dim', wrap(note, 4).join('\n'))}` : line;
 }
 
 function rowNote(r: TxRow): string | null {
-  const who = short(r.sender, 6);
+  const who = `sender ${short(r.sender, 6)}`;
   switch (r.verdict) {
     case 'SPONSORED_OK':
       return null;
@@ -107,24 +113,28 @@ export function budgetLines(b: BlockRecord, st: Style): string[] {
 
 export function footer(s: Summary, st: Style): string[] {
   const unexplainedText = s.cleanStatement
-    ? '0 wei unexplained'
+    ? '0 wei unexplained (no registry write seen in block txs or logs; traces are off)'
     : s.unexplained > 0
       ? `${groupWei(s.unexplainedResidualWei)} wei unexplained (unconfirmed)`
       : `unexplained: not claimed (${s.cleanBlockers.join('; ')})`;
-  const vault = `vault book    ${s.matched}/${s.sponsoredBlocks} blocks with sponsored fees MATCHED (+${s.partialDebit} PARTIAL_DEBIT: charged < owed by the EIP short-vault rule)  charged ${groupWei(s.sumChargedWei)} vs owed ${groupWei(s.sumOwedWei)} wei  ${unexplainedText}  |  ${s.notReconcilable} NOT_RECONCILABLE (same-block vault write)  |  ${s.owedZeroBlocks} owed = 0 blocks (no sponsored fee: direct willPay and/or declines)`;
+  const vault = `vault book    ${s.matched}/${s.sponsoredBlocks} blocks with sponsored fees MATCHED  charged ${groupWei(s.sumChargedWei)} vs owed ${groupWei(s.sumOwedWei)} wei  ${unexplainedText}`;
   const ratio = s.ratioSponsored === null ? 'n/a' : `${s.ratioSponsored}x`;
   const budget = `budget book   reserved by sponsored txs ${groupWei(s.sumReservedSponsoredWei)}  vs  their fee obligations ${groupWei(s.sumFeeObligationWei)} wei  ->  ${paint(st, 'yellow', ratio)}  |  direct willPay reservations ${s.directReservations} (${groupWei(s.directReservedWei)} wei, settle nothing)`;
   const o = s.outcomes;
-  const outcomes = `outcomes      ${o.SPONSORED_OK} SPONSORED_OK  ${o.APPROVED_TARGET_REVERTED} APPROVED_TARGET_REVERTED  ${o.DECLINED_SENDER_PAID.verified + o.DECLINED_SENDER_PAID.inferred} DECLINED_SENDER_PAID (${o.DECLINED_SENDER_PAID.verified} VERIFIED / ${o.DECLINED_SENDER_PAID.inferred} INFERRED)  ${o.RESERVED_WITHOUT_SPONSORED_TX} RESERVED_WITHOUT_SPONSORED_TX   [expected: brief/kit-documented]  ${o.UNRESOLVED} UNRESOLVED`;
+  const declined = o.DECLINED_SENDER_PAID.verified + o.DECLINED_SENDER_PAID.inferred;
+  const outcomes = `outcomes      ${o.SPONSORED_OK} SPONSORED_OK  ${o.APPROVED_TARGET_REVERTED} APPROVED_TARGET_REVERTED  ${declined} DECLINED_SENDER_PAID (${o.DECLINED_SENDER_PAID.verified} VERIFIED / ${o.DECLINED_SENDER_PAID.inferred} INFERRED)  ${o.RESERVED_WITHOUT_SPONSORED_TX} RESERVED_WITHOUT_SPONSORED_TX  ${o.UNRESOLVED} UNRESOLVED${declined + o.RESERVED_WITHOUT_SPONSORED_TX > 0 ? '   (declines and direct willPay are documented by the brief/kit)' : ''}`;
+  const other = `other blocks  ${s.partialDebit} PARTIAL_DEBIT (charged < owed by the EIP short-vault rule)  |  ${s.notReconcilable} NOT_RECONCILABLE (same-block vault write)  |  ${s.owedZeroBlocks} owed = 0 blocks (no sponsored fee: direct willPay and/or declines only)`;
   const d = s.discrepancies;
   const disc = `discrepancies ${d.unexplainedBlocks} UNEXPLAINED blocks${d.unexplainedBlocks ? ' (unconfirmed: run scripts/recompute-block.mjs)' : ''}  ${d.budgetRows} budget-book rows  ${d.docVsChainRows} doc-vs-chain rows (EIP text vs node behaviour)`;
   const scope = s.scopeSender ? ` scope: only blocks where ${short(s.scopeSender, 6)} reserved quota were read, so the books above cover those blocks only;` : '';
-  const cov = `coverage      ${s.blocksScanned} blocks scanned, ${s.activityBlocks} with sponsor activity;${scope} declines outside activity blocks not scanned (name their blocks with --blocks N,M); tiers: ${s.tiers.VERIFIED} VERIFIED ${s.tiers.INFERRED} INFERRED ${s.tiers.UNOBSERVABLE} UNOBSERVABLE`;
+  const cov = `coverage      ${s.blocksScanned} blocks scanned, ${s.activityBlocks} with sponsor activity;${scope} declines outside activity blocks not scanned (name their blocks with --blocks N,M); tiers (per tx row): ${s.tiers.VERIFIED} VERIFIED ${s.tiers.INFERRED} INFERRED ${s.tiers.UNOBSERVABLE} UNOBSERVABLE`;
   const t = s.topRatioRow;
   const next = t && t.to
-    ? `next          node dist/cli.js size --sponsor ${s.sponsor} --sender ${t.sender} --target ${t.to} --data ${t.input}   (row ${short(t.hash)}: reserved ${groupWei(t.reservedWei)} wei vs obligation ${groupWei(t.feeObligationWei)} wei)`
-    : 'next          no approved sponsored tx in range, nothing to size';
-  return [vault, budget, outcomes, disc, cov, next];
+    ? [`next          size the call that over-reserved most (row ${short(t.hash)}: reserved ${groupWei(t.reservedWei)} wei vs obligation ${groupWei(t.feeObligationWei)} wei):`,
+       `              node dist/cli.js size --sponsor ${s.sponsor} --sender ${t.sender} \\`,
+       `                --target ${t.to} --data ${t.input}`]
+    : ['next          no succeeding sponsored tx in range, nothing to size'];
+  return [vault, budget, outcomes, other, disc, cov, ...next];
 }
 
 export function jsonl(rows: TxRow[], blocks: BlockRecord[], s: Summary): string[] {
