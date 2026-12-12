@@ -1,0 +1,114 @@
+{
+  "kind": "read-only checkPayment previews (eth_call); no transaction signed or sent",
+  "block": 34486488,
+  "sponsor": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+  "target": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+  "accounts": {
+    "A": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+    "B": "0x3C7f88Bd88b7b0e52AdcCa7AA15c62bBD23c9910",
+    "C": "0xEa4B2A720FF2DDD0D1de042C0f8BA9c353f49471"
+  },
+  "cap": {
+    "sponsorGetterMaxGasLimitPerTx": "300000",
+    "largestNotTooHigh": "300000",
+    "smallestGasLimitTooHigh": "300001"
+  },
+  "rows": [
+    {
+      "id": "P0",
+      "what": "control: B run(1), sized gas, no payerData (the T0 shape)",
+      "sender": "0x3C7f88Bd88b7b0e52AdcCa7AA15c62bBD23c9910",
+      "gasLimit": "37693",
+      "payerData": "0x",
+      "decision": "Approved",
+      "reserveWei": "75386000000000",
+      "availableWei": "9924614000000000",
+      "expected": "Approved",
+      "as_expected": true
+    },
+    {
+      "id": "P1",
+      "what": "C claims A: sender C, payerData = abi.encode(address A)",
+      "sender": "0xEa4B2A720FF2DDD0D1de042C0f8BA9c353f49471",
+      "gasLimit": "37693",
+      "payerData": "0x000000000000000000000000cde6760ad0b4ff52bcf626a35299c6808d935e57",
+      "decision": "InsufficientBudget",
+      "reserveWei": "75386000000000",
+      "availableWei": "0",
+      "expected": null,
+      "as_expected": false
+    },
+    {
+      "id": "P2",
+      "what": "C plain: sender C, no payerData (C has no budget on this sponsor)",
+      "sender": "0xEa4B2A720FF2DDD0D1de042C0f8BA9c353f49471",
+      "gasLimit": "37693",
+      "payerData": "0x",
+      "decision": "InsufficientBudget",
+      "reserveWei": "75386000000000",
+      "availableWei": "0",
+      "expected": null,
+      "as_expected": false
+    },
+    {
+      "id": "P3",
+      "what": "C claims B: sender C, payerData = abi.encode(address B)",
+      "sender": "0xEa4B2A720FF2DDD0D1de042C0f8BA9c353f49471",
+      "gasLimit": "37693",
+      "payerData": "0x0000000000000000000000003c7f88bd88b7b0e52adcca7aa15c62bbd23c9910",
+      "decision": "InsufficientBudget",
+      "reserveWei": "75386000000000",
+      "availableWei": "0",
+      "expected": null,
+      "as_expected": false
+    },
+    {
+      "id": "P4",
+      "what": "A with value 1 (T2 shape)",
+      "sender": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+      "gasLimit": "37693",
+      "payerData": "0x",
+      "decision": "NonZeroValue",
+      "reserveWei": "0",
+      "availableWei": "19293458000000000",
+      "expected": "NonZeroValue",
+      "as_expected": true
+    },
+    {
+      "id": "P5",
+      "what": "A ping() (T5 shape)",
+      "sender": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+      "gasLimit": "37693",
+      "payerData": "0x",
+      "decision": "WrongSelector",
+      "reserveWei": "0",
+      "availableWei": "19293458000000000",
+      "expected": "WrongSelector",
+      "as_expected": true
+    },
+    {
+      "id": "P6",
+      "what": "A gas limit 300001 (smallest the sponsor calls too high)",
+      "sender": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+      "gasLimit": "300001",
+      "payerData": "0x",
+      "decision": "GasLimitTooHigh",
+      "reserveWei": "0",
+      "availableWei": "19293458000000000",
+      "expected": "GasLimitTooHigh",
+      "as_expected": true
+    },
+    {
+      "id": "P7",
+      "what": "A gas limit 300000 (largest not too high)",
+      "sender": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+      "gasLimit": "300000",
+      "payerData": "0x",
+      "decision": "Approved",
+      "reserveWei": "600000000000000",
+      "availableWei": "19293458000000000",
+      "expected": null,
+      "as_expected": false
+    }
+  ]
+}

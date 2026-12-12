@@ -14,6 +14,7 @@
     "typecheck": "tsc -p tsconfig.test.json",
     "settleprove": "node dist/cli.js",
     "verify-boundaries": "node dist/cli.js prove --verify evidence",
+    "probe-isolation": "node scripts/probe-isolation.mjs",
     "promote-run": "node scripts/promote-run.mjs"
   },
   "dependencies": {
