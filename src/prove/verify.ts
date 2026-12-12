@@ -14,7 +14,7 @@ import { verifyRpcIdentity, type RpcTx53 } from '../codec53.js';
 import { Rpc } from '../rpc.js';
 import type { Hex } from '../types.js';
 import { groupWei, sameAddr } from '../util.js';
-import type { Ledger } from './send.js';
+import { SYSTEMIC_ERROR, type Ledger } from './send.js';
 
 export interface VerifyRow {
   id: string;
@@ -109,12 +109,16 @@ export async function runVerify(dir: string, rpc: Rpc, sponsorOverride?: Hex): P
         if (row) notes.push(`fee obligation ${row.feeObligationWei !== null ? groupWei(row.feeObligationWei) : 'n/a'} wei, reserved ${row.reservedWei !== null ? groupWei(row.reservedWei) : 'n/a'} wei, tier ${row.tier}`);
       } catch (e) { notes.push(`read failed: ${(e as Error).message}`); }
     } else if (s.state === 'not_included') {
-      const tx = await rpc.call<unknown>('eth_getTransactionByHash', [s.hash], { unpinned: true }).catch(() => null);
-      notes.push(tx ? 'the node now has this tx (it may have been included after the run: re-record)' : 'the node has no such tx');
-      ok = expected.includes('NOT_INCLUDED') && !tx;
+      try {
+        const tx = await rpc.call<unknown>('eth_getTransactionByHash', [s.hash], { unpinned: true });
+        notes.push(tx ? 'the node now has this tx (it may have been included after the run: re-record)' : 'the node answered null: it has no such tx');
+        ok = expected.includes('NOT_INCLUDED') && !tx;
+      } catch (e) { notes.push(`not provable: the node did not answer (${(e as Error).message}); a failed read is never read as absence`); }
     } else {
       notes.push(`RPC error recorded verbatim in the run: ${s.error ?? 'n/a'}`);
-      ok = expected.includes('REJECTED_BEFORE_INCLUSION');
+      const systemic = SYSTEMIC_ERROR.test(s.error ?? '');
+      if (systemic) notes.push('the recorded error is a systemic sponsor error (BLOCKED), not a boundary observation');
+      ok = expected.includes('REJECTED_BEFORE_INCLUSION') && !systemic;
     }
     rows.push({ id: s.id, hash: s.hash, expected, observed, ok, identity, explorer: s.hash ? `${EXPLORER}${s.hash}` : null, notes });
   }
@@ -130,8 +134,9 @@ export async function runVerify(dir: string, rpc: Rpc, sponsorOverride?: Hex): P
   const includedBoundary = boundary.filter((r) => r.observed !== 'NOT_INCLUDED' && r.observed !== 'REJECTED_BEFORE_INCLUSION');
   const gates = [
     { name: 'frozen plan.json matches the ledger sha256', ok: planShaOk, detail: ledger.planSha256 },
+    { name: 'the run was not stopped by a systemic sponsor error', ok: !ledger.blocked, detail: ledger.blocked ?? 'not blocked' },
     { name: 'Account B control tx: sponsored, included, status 1', ok: !!t0, detail: t0 ? `${t0.id} ${t0.hash}` : 'none' },
-    { name: '>= 2 boundary cases with confirmed receipts (T1, T6, or included T2/T5)', ok: includedBoundary.length >= 2, detail: includedBoundary.map((r) => `${r.id}=${r.observed}`).join(', ') || 'none' },
+    { name: '>= 2 boundary cases with confirmed receipts (T1 and T6 are the guaranteed pair; an included T2/T5 decline also counts)', ok: includedBoundary.length >= 2, detail: includedBoundary.map((r) => `${r.id}=${r.observed}`).join(', ') || 'none' },
     { name: 'every own block reconciles (MATCHED) or is explained', ok: bv.length > 0 && bv.every((b) => b.verdict === 'MATCHED' || b.verdict === 'PARTIAL_DEBIT'), detail: bv.map((b) => `${b.block}:${b.verdict}`).join(' ') || 'no blocks' },
     { name: 'every recorded tx matches the frozen expectation', ok: rows.length > 0 && rows.every((r) => r.ok), detail: `${rows.filter((r) => r.ok).length}/${rows.length}` },
     { name: 'no replay misses', ok: misses.length === 0, detail: misses.length ? `${misses.length} miss(es)` : '0' },

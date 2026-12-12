@@ -36,8 +36,9 @@ block 34483724  MATCHED  (SETTLEMENT_RECONCILED)
 block 34483730  MATCHED  (SETTLEMENT_RECONCILED)
 
 PASS  frozen plan.json matches the ledger sha256  [f81a58f089abb301795fb77b95fa7e7626361b2bb78f03a81d5a307699081f64]
+PASS  the run was not stopped by a systemic sponsor error  [not blocked]
 PASS  Account B control tx: sponsored, included, status 1  [T0 0xa4075c6a1f2d0089d44d5c71cbe90d308795e9d721eab625da415cdb76341185]
-PASS  >= 2 boundary cases with confirmed receipts (T1, T6, or included T2/T5)  [T1=APPROVED_TARGET_REVERTED, T6=RESERVED_WITHOUT_SPONSORED_TX, T2=DECLINED_SENDER_PAID, T5=DECLINED_SENDER_PAID]
+PASS  >= 2 boundary cases with confirmed receipts (T1 and T6 are the guaranteed pair; an included T2/T5 decline also counts)  [T1=APPROVED_TARGET_REVERTED, T6=RESERVED_WITHOUT_SPONSORED_TX, T2=DECLINED_SENDER_PAID, T5=DECLINED_SENDER_PAID]
 PASS  every own block reconciles (MATCHED) or is explained  [34483699:MATCHED 34483704:MATCHED 34483709:MATCHED 34483714:MATCHED 34483719:MATCHED 34483724:MATCHED 34483730:MATCHED]
 PASS  every recorded tx matches the frozen expectation  [7/7]
 PASS  no replay misses  [0]

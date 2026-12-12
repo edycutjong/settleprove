@@ -72,3 +72,82 @@ describe('send path', () => {
     await expect(runVerify(mkdtempSync(join(tmpdir(), 'sp-ev-')), new Rpc({ url: 'http://127.0.0.1:9', maxRetries: 0 }))).rejects.toThrow(/send-ledger/);
   });
 });
+
+import { runSends, type Ledger, type LedgerSend } from '../src/prove/send.js';
+import { checkCaps } from '../src/prove/budget.js';
+import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import type { PlanResult } from '../src/prove/plan.js';
+
+const ZERO = `0x${'0'.repeat(64)}`;
+const mkPlan = (): PlanResult => {
+  const ids = ['T0', 'T1', 'T6', 'T2', 'T5', 'T3', 'T4'];
+  const rows = ids.map((id) => ({ ...row(id === 'T6' ? '0x2' : '0x53'), id, account: (id === 'T0' ? 'B' : 'A') as 'A' | 'B', sender: id === 'T0' ? aB : aA, expect: id === 'T2' || id === 'T5' ? 'DECLINED_SENDER_PAID' : 'SPONSORED_OK', expectApproved: ['T0', 'T1', 'T3', 'T4'].includes(id), reserveWorstCaseWei: 100n }));
+  return { sponsor: SPONSOR, reference: rows[0]!.call.to, size: {} as never, rows, caps: checkCaps(rows.map((r) => ({ id: r.id, account: r.account, kind: r.kind, expectApproved: r.expectApproved, reserveWorstCaseWei: r.reserveWorstCaseWei }))), preflight: { head: 1, baseFeeWei: 1n, maxGasPriceWei: 20_000_000_000n, chainId: 688689n, payerSupported: true, historyProbe: { block: 1, readable: true }, accounts: [], senderPaidWorstCaseWei: { A: 0n, B: 0n }, problems: [] }, t6GasEstimate: 1n, populationFloor: null };
+};
+const entry = (id: string, state: LedgerSend['state'], hash: Hex | null = null): LedgerSend => ({ id, account: id === 'T0' ? 'B' : 'A', nonce: 1, hash, state, gasLimit: '1', maxFeePerGas: '1', worstCaseWei: '1', attempt: 1 });
+const setup = (sends: LedgerSend[], blocked?: string): { runs: string; ledger: Ledger } => {
+  const runs = join(mkdtempSync(join(tmpdir(), 'sp-send-')), 'runs');
+  const runDir = join(runs, '2026-12-12T00-00-00-000Z');
+  mkdirSync(join(runDir, 'snapshots'), { recursive: true }); mkdirSync(join(runDir, 'tx'), { recursive: true });
+  const plan = mkPlan();
+  const planJson = JSON.stringify({ kind: 'plan', ...plan }, (_k, v) => (typeof v === 'bigint' ? v.toString() : v), 2) + '\n';
+  writeFileSync(join(runDir, 'plan.json'), planJson);
+  const ledger: Ledger = { version: 1, planSha256: createHash('sha256').update(planJson).digest('hex'), sponsor: SPONSOR, accounts: { A: aA, B: aB }, runDir, sends, ...(blocked ? { blocked } : {}) };
+  writeFileSync(join(runs, 'send-ledger.json'), JSON.stringify(ledger));
+  return { runs, ledger };
+};
+const base = { env: { A: aA, B: aB, sponsor: SPONSOR, reference: SPONSOR }, keys: { A: kA, B: kB }, log: () => undefined, sleep: async () => undefined };
+
+describe('send path guards', () => {
+  it('refuses --runs-dir with --broadcast (the global caps live in runs/)', async () => {
+    const r = await runSends({ ...base, rpc: {} as Rpc, plan: mkPlan(), runsDir: '/tmp/elsewhere', broadcast: true, force: false });
+    expect(r.ok).toBe(false);
+    expect(r.refused.join()).toMatch(/--runs-dir is not allowed with --broadcast/);
+  });
+  it('refuses to resume a BLOCKED ledger', async () => {
+    const { runs } = setup([entry('T0', 'included', `0x${'11'.repeat(32)}`)], 'systemic sponsor error on T2: errcode 164');
+    const rel = process.cwd();
+    process.chdir(join(runs, '..'));
+    try {
+      const r = await runSends({ ...base, rpc: {} as Rpc, plan: mkPlan(), runsDir: 'runs', broadcast: true, force: true });
+      expect(r.ok).toBe(false);
+      expect(r.refused.join()).toMatch(/BLOCKED/);
+    } finally { process.chdir(rel); }
+  });
+  it('refuses a second broadcast without --force, naming the global caps', async () => {
+    const { runs } = setup([entry('T0', 'included', `0x${'11'.repeat(32)}`)]);
+    const rel = process.cwd();
+    process.chdir(join(runs, '..'));
+    try {
+      const r = await runSends({ ...base, rpc: {} as Rpc, plan: mkPlan(), runsDir: 'runs', broadcast: true, force: false });
+      expect(r.ok).toBe(false);
+      expect(r.refused.join()).toMatch(/--force/);
+    } finally { process.chdir(rel); }
+  });
+  it('--force resume adopts a signed-but-unrecorded tx that landed on chain and never signs it again', async () => {
+    const hash = `0x${'22'.repeat(32)}` as Hex;
+    const ids = ['T0', 'T1', 'T6', 'T2', 'T5', 'T3', 'T4'];
+    const sends = ids.map((id) => (id === 'T1' ? entry('T1', 'signed', hash) : entry(id, 'included', `0x${'33'.repeat(32)}`)));
+    const { runs } = setup(sends);
+    const calls: string[] = [];
+    const fake = { call: async (m: string, p: unknown[]): Promise<unknown> => {
+      calls.push(m);
+      if (m === 'eth_getTransactionByHash') return { hash: p[0], blockNumber: '0x10' };
+      if (m === 'eth_getTransactionReceipt') return { status: '0x0', gasUsed: '0x8000', blockNumber: '0x10', logs: [{ address: SPONSOR, topics: [], data: '0x', logIndex: '0x0', transactionHash: p[0], blockNumber: '0x10' }] };
+      if (m === 'eth_call') return ZERO;
+      return '0x1';
+    } } as unknown as Rpc;
+    const rel = process.cwd();
+    process.chdir(join(runs, '..'));
+    try {
+      const r = await runSends({ ...base, rpc: fake, plan: mkPlan(), runsDir: 'runs', broadcast: true, force: true });
+      expect(r.signed).toEqual([]);
+      expect(calls).not.toContain('eth_sendRawTransaction');
+      const t1 = r.ledger!.sends.find((s) => s.id === 'T1')!;
+      expect(t1.state).toBe('included');
+      expect(t1.hash).toBe(hash);
+      expect(JSON.parse(readFileSync(join(runs, 'send-ledger.json'), 'utf8')).sends.find((s: LedgerSend) => s.id === 'T1').state).toBe('included');
+    } finally { process.chdir(rel); }
+  });
+});
