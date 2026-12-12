@@ -1,0 +1,39 @@
+{
+  "source": "eth_getTransactionByHash on https://atlantic.dplabs-internal.com, captured 2026-12-12",
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 106,
+    "method": "eth_getTransactionByHash",
+    "params": [
+      "0x6191a074ca75bd7c627841ea98866ebef7825862933a971c177ae92b3dacca01"
+    ]
+  },
+  "response": {
+    "id": 106,
+    "jsonrpc": "2.0",
+    "result": {
+      "accessList": [],
+      "blockHash": "0xf6eedc4e89a60284fa95f8b8613bc576e20e846a4bd0b7282e6f29e0ce897386",
+      "blockNumber": "0x20ab5f0",
+      "blockTimestamp": "0x6b1960ca",
+      "chainId": "0xa8231",
+      "from": "0x15f9ee19fd0f3abd810a67d756eee494989cb092",
+      "gas": "0x249f0",
+      "gasPrice": "0x3b9aca00",
+      "hash": "0x6191a074ca75bd7c627841ea98866ebef7825862933a971c177ae92b3dacca01",
+      "input": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000000",
+      "maxFeePerGas": "0x2540be400",
+      "maxPriorityFeePerGas": "0x0",
+      "nonce": "0x2",
+      "payer": "0xfa219f1493d5ee63cebc266327e40f0a299d431b",
+      "payerData": "0x",
+      "r": "0xb8b823df875414d2f11a4c1ecf912061be2472be323f4ebab936d5d9d25a909f",
+      "s": "0x14a7f15b0f7ad6ac2e549263fdfd329177e15afeb46dd0abb2c595d191443ee",
+      "to": "0x8c8bd92385a2945b1c9dc3e6e33b4b24e09c0983",
+      "transactionIndex": "0x0",
+      "type": "0x53",
+      "v": "0x1",
+      "value": "0x0"
+    }
+  }
+}
