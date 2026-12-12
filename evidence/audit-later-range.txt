@@ -1,4 +1,4 @@
-block    tx         verdict                  fee obligation (wei)        reserved (wei) resv/obl
+block    tx         verdict                  fee obligation (wei)        reserved (wei) resv/obl  (tier shown only if not VERIFIED)
 34360929 0xf23bbe18 APPROVED_TARGET_REVERTED   34_233_000_000_000   150_000_000_000_000    4.4x
     sender 0x745fb1: the call reverted (receipt status 0) but the sponsor had approved it:
     150_000_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei

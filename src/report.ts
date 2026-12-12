@@ -41,7 +41,7 @@ export function layout(rows: TxRow[]): Layout {
 }
 
 export function ledgerHeader(st: Style, l: Layout): string {
-  return paint(st, 'dim', [pad('block', l.block), pad('tx', 10), pad('verdict', l.verdict), rpad('fee obligation (wei)', l.obligation), rpad('reserved (wei)', l.reserved), rpad('resv/obl', RATIO_W)].join(' '));
+  return paint(st, 'dim', [pad('block', l.block), pad('tx', 10), pad('verdict', l.verdict), rpad('fee obligation (wei)', l.obligation), rpad('reserved (wei)', l.reserved), rpad('resv/obl', RATIO_W)].join(' ') + '  (tier shown only if not VERIFIED)');
 }
 
 function wrap(text: string, indent: number): string[] {

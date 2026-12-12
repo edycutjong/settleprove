@@ -1,0 +1,13 @@
+block    tx         verdict              fee obligation (wei) reserved (wei) resv/obl  (tier shown only if not VERIFIED)
+34449210 0xfa9ebef3 DECLINED_SENDER_PAID                    -              -       -
+    sender 0x69de49 paid 27_399_000_000_000 wei (gasUsed x 1_000_000_000 wei): included with status
+    0, no QuotaReserved from the sponsor; the vault book excludes it
+block 34449210  vault charged 0  owed 0  MATCHED  (owed = 0)
+
+vault book    0/0 blocks with sponsored fees MATCHED  charged 0 vs owed 0 wei  0 wei unexplained (no registry write seen in block txs or logs; traces are off)
+budget book   reserved by sponsored txs 0  vs  their fee obligations 0 wei  ->  n/a  |  direct willPay reservations 0 (0 wei, settle nothing)
+outcomes      0 SPONSORED_OK  0 APPROVED_TARGET_REVERTED  1 DECLINED_SENDER_PAID (1 VERIFIED / 0 INFERRED)  0 RESERVED_WITHOUT_SPONSORED_TX  0 UNRESOLVED   (declines and direct willPay are documented by the brief/kit)
+other blocks  0 PARTIAL_DEBIT (charged < owed by the EIP short-vault rule)  |  0 NOT_RECONCILABLE (same-block vault write)  |  1 owed = 0 blocks (no sponsored fee: direct willPay and/or declines only)
+discrepancies 0 UNEXPLAINED blocks  0 budget-book rows  1 doc-vs-chain rows (EIP text vs node behaviour)
+coverage      1 blocks scanned, 1 with sponsor activity; declines outside activity blocks not scanned (name their blocks with --blocks N,M); tiers (per tx row): 1 VERIFIED 0 INFERRED 0 UNOBSERVABLE
+next          no succeeding sponsored tx in range, nothing to size

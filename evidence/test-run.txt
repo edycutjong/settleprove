@@ -4,6 +4,6 @@
 
  Test Files  8 passed (8)
       Tests  117 passed (117)
-   Start at  16:30:24
-   Duration  2.41s (tests 63%, import 34%, transform 2%, worker 1%)
+   Start at  16:33:07
+   Duration  2.24s (tests 67%, import 27%, transform 5%, worker 1%)
 

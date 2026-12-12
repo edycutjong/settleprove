@@ -1,4 +1,4 @@
-block    tx         verdict                       fee obligation (wei)        reserved (wei) resv/obl
+block    tx         verdict                       fee obligation (wei)        reserved (wei) resv/obl  (tier shown only if not VERIFIED)
 34256292 0x8e1b1529 SPONSORED_OK                    34_266_000_000_000 1_500_000_000_000_000   43.8x
 block 34256292  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
 34256368 0x6191a074 APPROVED_TARGET_REVERTED        34_233_000_000_000 1_500_000_000_000_000   43.8x
