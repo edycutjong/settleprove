@@ -3,3 +3,8 @@ node dist/cli.js audit --from-block 34256218 --to-block 34360217 --replay eviden
 node dist/cli.js audit --from-block 34256218 --to-block 34360217 --replay evidence/rpc-cache --ci  -> exit 0, stdout vs evidence/audit-pinned-window.jsonl: IDENTICAL
 node dist/cli.js audit --from-block 34360218 --to-block 34482000 --replay evidence/rpc-cache --no-color  -> exit 0, stdout vs evidence/audit-later-range.txt: IDENTICAL
 node dist/cli.js audit --from-block 34360218 --to-block 34482000 --replay evidence/rpc-cache --ci  -> exit 0, stdout vs evidence/audit-later-range.jsonl: IDENTICAL
+
+P1c own-run outputs (2026-12-12, network blocked: PHAROS_RPC_URL=http://127.0.0.1:9):
+  prove --verify evidence --replay evidence/rpc-cache | cmp - evidence/verify-live.txt   -> identical (silent)
+  audit --blocks 34483699,34483704,34483709,34483714,34483719,34483724,34483730 --replay evidence/rpc-cache --no-color | cmp - evidence/audit-own.txt   -> identical (silent)
+  the same audit with block 34483700 added   -> exit 2 (cache miss, fails closed)

@@ -1,7 +1,7 @@
 # P1c boundary run results (2026-12-12, Atlantic 688689, sponsor ChallengeSponsor 0xfa219F1493D5ee63cEbC266327E40F0A299D431B)
 
 Run: `prove --broadcast` (frozen `plan.json` sha256 f81a58f089abb301795fb77b95fa7e7626361b2bb78f03a81d5a307699081f64, in `send-ledger.json`). Strictly sequential, one own tx per block.
-All numbers below are printed by `node dist/cli.js prove --verify evidence` (`evidence/verify-live.txt`) and `audit --blocks ...` (`evidence/audit-own.txt`).
+Wei figures, tiers and ratios below are printed by `node dist/cli.js prove --verify evidence` (`evidence/verify-live.txt`, rendered with `--cache-dir`, so its requests were already cached by the live `audit` pass) and `audit --blocks ...` (`evidence/audit-own.txt`, 59 live requests); gas limits and fee caps come from `evidence/send-ledger.json` and `evidence/tx/*.json`. The run is `prove --broadcast` (its label is in `evidence/snapshots/pre.json`; the run directory is `runs/2026-12-12T09-40-26-341Z`, gitignored, promoted with `npm run promote-run`).
 
 | id | acct | call | block | observed (tier VERIFIED) | tx |
 |---|---|---|---|---|---|
@@ -15,6 +15,7 @@ All numbers below are printed by `node dist/cli.js prove --verify evidence` (`ev
 
 - Same call, same gas settled (34,266,000,000,000 wei both times): the kit-default sizing reserved 534,770,000,000,000 wei, `size` reserved 75,386,000,000,000 wei (T3 vs T4).
 - All 7 own blocks hold exactly one tx; all 7 are MATCHED (vault charged == owed to the wei; 4 sponsored-fee blocks, 3 owed = 0 blocks).
-- Declines ARE included on this node and are sender-paid at gasUsed x 1 gwei (the bundled EIP text says a declined tx MUST NOT be included: a documentation-vs-chain row).
+- Declines ARE included on this node and are sender-paid at gasUsed x 1 gwei: A's balance fell by exactly 92,235,000,000,000 wei over T6 + T2 + T5 (36,853 + 27,399 + 27,983 thousand-gwei units of gas x 1 gwei; `evidence/snapshots/{pre,post}.json`), while its sponsored txs cost it nothing. The receipts of T2 and T5 carry the sponsor as `payer`; the sender's balance equation shows who paid. The EIP draft this audit was written against says a declined tx MUST NOT be included (cited by `src/reconcile.ts`; the public source URL is added in P1d): a documentation-vs-chain row.
 - K1b (re-test on T0's own block 34,483,699): PASS, see `kill-tests.json` `K1b_P1c_retest`.
-- Offline replay: `prove --verify evidence --replay evidence/rpc-cache` and `audit --blocks ... --replay evidence/rpc-cache` are byte-identical to the live outputs.
+- Offline replay (network blocked with `PHAROS_RPC_URL=http://127.0.0.1:9`): `prove --verify evidence --replay evidence/rpc-cache` and `audit --blocks <7 blocks> --replay evidence/rpc-cache` are byte-identical to `evidence/verify-live.txt` and `evidence/audit-own.txt` (`cmp` silent; recorded in `evidence/replay-cmp.txt`). A block outside the cache fails closed with exit 2.
+- Quota actually spent (`snapshots/pre.json` -> `post.json`): A nonce 1 -> 7, budget reserved 706,542,000,000,000 wei (T1 + T6 + T3 + T4), own gas paid 92,235,000,000,000 wei; B nonce 1 -> 2, budget reserved 75,386,000,000,000 wei, own gas 0; C unchanged (nonce 1, no send).
