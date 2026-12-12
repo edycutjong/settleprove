@@ -1,0 +1,556 @@
+{
+  "schema": "settleprove/kill-tests/1",
+  "generatedBy": "Day-0 read-only public-RPC measurements; no transaction was sent and no private key was read. Raw JSON-RPC request/response pairs for every number below are in evidence/kill-tests-raw.jsonl (tags K0, K1a, spot, k4-logs, k4-tx, K2, K4abi, K5, K5b, K5-with-payer, K5-without-payer, K8, prio); the scratch scripts that made them are in scripts/kill-tests/.",
+  "date": "2026-12-12",
+  "rpc": "https://atlantic.dplabs-internal.com",
+  "web3_clientVersion": "portal/1.0.0",
+  "sponsorUnderTest": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B (ChallengeSponsor)",
+  "registry": "0x6971878d08a820dcd2ac83a879752788ade4f6c5",
+  "referenceApp": "0x8C8bd92385A2945B1C9Dc3e6E33b4b24E09c0983",
+  "summary": {
+    "K0": "PASS",
+    "K1a": "PASS",
+    "K1b": "PASS (fresh-head block 36 blocks behind head)",
+    "K2": "PASS",
+    "K3": "PASS (6 spot blocks; the full range is the audit command's job)",
+    "K4": "PASS",
+    "K5": "PASS (node honours payer)",
+    "K6": "PASS",
+    "K7": "PASS (no new commit)",
+    "K8": "PASS (labels only)"
+  },
+  "K0": {
+    "criterion": "A and B granted on ChallengeSponsor with remainingBudgetWei >= the planned send caps (A >= 4e15 wei, B >= 2e15 wei); A balance >= 1e15 wei; nonces recorded",
+    "head": 34480678,
+    "accounts": {
+      "A": {
+        "address": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+        "granted": true,
+        "remainingBudgetWei": "20000000000000000",
+        "balanceWei": "19979000000000000",
+        "nonce": 1,
+        "noncePending": 1
+      },
+      "B": {
+        "address": "0x3C7f88Bd88b7b0e52AdcCa7AA15c62bBD23c9910",
+        "granted": true,
+        "remainingBudgetWei": "10000000000000000",
+        "balanceWei": "19979000000000000",
+        "nonce": 1,
+        "noncePending": 1
+      },
+      "C": {
+        "address": "0xEa4B2A720FF2DDD0D1de042C0f8BA9c353f49471",
+        "granted": false,
+        "remainingBudgetWei": "0",
+        "balanceWei": "19979000000000000",
+        "nonce": 1,
+        "noncePending": 1
+      }
+    },
+    "targetedSponsorGranted": "eth_call granted(address) on TargetedSponsor reverts (no such getter on that sponsor): recorded, not used",
+    "maxGasPriceOf_ChallengeSponsor_wei": "20000000000",
+    "lockedBalanceOf_ChallengeSponsor_wei": "409994553489000000000",
+    "baseFeePerGas_wei": "1000000000",
+    "eth_gasPrice_wei": "10000000000",
+    "verdict": "PASS"
+  },
+  "K1a": {
+    "criterion": "payer present on a real 0x53 tx in eth_getTransactionByHash AND eth_getBlockByNumber(full); receipt effectiveGasPrice present?",
+    "tx": "0x62cbe53cad7ede5af70ebf15e40339182e0b6286352eb3b10d6d0e434c56be6a",
+    "block": 34256492,
+    "observed": {
+      "eth_getTransactionByHash": "payer + payerData present",
+      "eth_getBlockByNumber_full": "payer + payerData present",
+      "eth_getTransactionReceipt": "payer present; effectiveGasPrice present (0x3b9aca00 = 1 gwei); receipt carries the QuotaReserved log"
+    },
+    "verdict": "PASS"
+  },
+  "K1b": {
+    "criterion": "near the CURRENT head, a block whose only sponsor-naming txs are approved and has no vault-write candidate: chargedWei == owed to the wei",
+    "freshHeadBlock": {
+      "label": "fresh head block (head was 34,480,190 when read: 36 blocks behind)",
+      "block": 34480154,
+      "txs": [
+        {
+          "hash": "0x8c585438ae6dbbff8f1d28b96d97752446ef3560721cb5dfa1293de25220047e",
+          "type": "0x53",
+          "status": "0x1",
+          "gasUsed": "34266",
+          "gasLimit": "41120",
+          "maxFeePerGas": "1000000000",
+          "effectiveGasPrice": "1000000000",
+          "quotaReserved": [
+            {
+              "sender": "0xa948284a74a00613aa3cf1f33fee3b359047f61c",
+              "reserved": "41120000000000",
+              "remaining": "19808880000000000"
+            }
+          ]
+        }
+      ],
+      "owedWei": "34266000000000",
+      "vaultChargedWei": "34266000000000",
+      "vaultBefore": "409994587755000000000",
+      "vaultAfter": "409994553489000000000",
+      "registryLogsInBlock": 0,
+      "senderBudgetDeltas": [
+        {
+          "sender": "0xa948284a74a00613aa3cf1f33fee3b359047f61c",
+          "before": "19850000000000000",
+          "after": "19808880000000000",
+          "delta": "41120000000000",
+          "reservedInLog": "41120000000000"
+        }
+      ],
+      "chargedEqualsOwed": true
+    },
+    "earlierBlockWithNoNewerActivity": {
+      "label": "latest activity before the fresh block (the sponsor was idle for 22,838 blocks before 34,480,154)",
+      "block": 34455214,
+      "txs": [
+        {
+          "hash": "0xaad7e656496d04321eb72bf2ae1fef1d896b109f79540cac6fd0e55168f3b6d9",
+          "type": "0x53",
+          "status": "0x1",
+          "gasUsed": "34266",
+          "gasLimit": "53477",
+          "maxFeePerGas": "10000000000",
+          "effectiveGasPrice": "1000000000",
+          "quotaReserved": [
+            {
+              "sender": "0xf69be2ad0957444c4c678abaad7b8a8f64e28100",
+              "reserved": "534770000000000",
+              "remaining": "8395690000000000"
+            }
+          ]
+        }
+      ],
+      "owedWei": "34266000000000",
+      "vaultChargedWei": "34266000000000",
+      "vaultBefore": "409994622021000000000",
+      "vaultAfter": "409994587755000000000",
+      "registryLogsInBlock": 0,
+      "senderBudgetDeltas": [
+        {
+          "sender": "0xf69be2ad0957444c4c678abaad7b8a8f64e28100",
+          "before": "8930460000000000",
+          "after": "8395690000000000",
+          "delta": "534770000000000",
+          "reservedInLog": "534770000000000"
+        }
+      ],
+      "chargedEqualsOwed": true
+    },
+    "note": "The fresh block is another builder's approved success (reserved 41,120 gwei vs owed 34,266 gwei = 1.2x: a tightly sized tx), not one of ours. A control transaction of ours in the boundary run adds a fresh-head block of our own.",
+    "verdict": "PASS"
+  },
+  "K2": {
+    "criterion": "lockedBalanceOf AND remainingBudgetWei readable at the oldest activity block",
+    "reads": {
+      "lockedBalanceOf@34256218": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "remainingBudgetWei(S1)@34256218": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "lockedBalanceOf@34256291": "0x00000000000000000000000000000000000000000000001639e49bba16280000",
+      "remainingBudgetWei(S1)@34256291": "0x000000000000000000000000000000000000000000000000002386f26fc10000",
+      "lockedBalanceOf@34256292": "0x00000000000000000000000000000000000000000000001639e47c8fe965fc00",
+      "remainingBudgetWei(S1)@34256292": "0x000000000000000000000000000000000000000000000000001e32b478974000",
+      "lockedBalanceOf@34000000": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "lockedBalanceOf@33000000": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "head": 34480662,
+      "allowedTarget()": "0x0000000000000000000000008c8bd92385a2945b1c9dc3e6e33b4b24e09c0983",
+      "allowedSelector()": "0xa444f5e900000000000000000000000000000000000000000000000000000000",
+      "maxGasLimitPerTx()": "0x00000000000000000000000000000000000000000000000000000000000493e0",
+      "registry()": "0x0000000000000000000000006971878d08a820dcd2ac83a879752788ade4f6c5",
+      "maxGasPriceOf(CS)": "0x00000000000000000000000000000000000000000000000000000004a817c800",
+      "lockedBalanceOf(CS)@head": "0x00000000000000000000000000000000000000000000001639d142276cbc6a00",
+      "paused()": "0x0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "finding": "The window start 34,256,218 predates the vault funding: lockedBalanceOf is 0 there. The first QuotaReserved event is block 34,256,292 (block 34,256,291 already shows the funded vault (410,000,000,000,000,000,000 wei = 410 PROS) and the budget of the first sender, 1e16 wei). Both reads succeed at 34,256,291 and 34,256,292 and at head; historical state is readable back to at least block 33,000,000 (returns 0 without a pruning error). Depth is therefore not a limit for the pinned window.",
+    "verdict": "PASS"
+  },
+  "K3": {
+    "criterion": "spot blocks reconcile: chargedWei == owed (3 spot blocks required: approved-success, approved-revert, direct willPay). The full-range run belongs to the audit command.",
+    "spotBlocks": [
+      {
+        "label": "approved success, fallback-gas path (0x8e1b1529: reserved 1.5e15, owed 34,266e9 = 43.8x)",
+        "block": 34256292,
+        "txs": [
+          {
+            "hash": "0x8e1b1529680fcb8f2fc53b061b738838a7b877c216e7aa8ddc1f6de70a116123",
+            "type": "0x53",
+            "status": "0x1",
+            "gasUsed": "34266",
+            "gasLimit": "150000",
+            "maxFeePerGas": "10000000000",
+            "effectiveGasPrice": "1000000000",
+            "quotaReserved": [
+              {
+                "sender": "0x20225d6ff72bd6d2759a88eac365cec1eac9c4e4",
+                "reserved": "1500000000000000",
+                "remaining": "8500000000000000"
+              }
+            ]
+          }
+        ],
+        "owedWei": "34266000000000",
+        "vaultChargedWei": "34266000000000",
+        "vaultBefore": "410000000000000000000",
+        "vaultAfter": "409999965734000000000",
+        "registryLogsInBlock": 0,
+        "senderBudgetDeltas": [
+          {
+            "sender": "0x20225d6ff72bd6d2759a88eac365cec1eac9c4e4",
+            "before": "10000000000000000",
+            "after": "8500000000000000",
+            "delta": "1500000000000000",
+            "reservedInLog": "1500000000000000"
+          }
+        ],
+        "chargedEqualsOwed": true
+      },
+      {
+        "label": "approved success, estimate path (0x62cbe53c: 15.6x)",
+        "block": 34256492,
+        "txs": [
+          {
+            "hash": "0x62cbe53cad7ede5af70ebf15e40339182e0b6286352eb3b10d6d0e434c56be6a",
+            "type": "0x53",
+            "status": "0x1",
+            "gasUsed": "34266",
+            "gasLimit": "53477",
+            "maxFeePerGas": "10000000000",
+            "effectiveGasPrice": "1000000000",
+            "quotaReserved": [
+              {
+                "sender": "0xa9557af1ac34b2b77ba25ca9f78f04e552e4f573",
+                "reserved": "534770000000000",
+                "remaining": "9465230000000000"
+              }
+            ]
+          }
+        ],
+        "owedWei": "34266000000000",
+        "vaultChargedWei": "34266000000000",
+        "vaultBefore": "409999931501000000000",
+        "vaultAfter": "409999897235000000000",
+        "registryLogsInBlock": 0,
+        "senderBudgetDeltas": [
+          {
+            "sender": "0xa9557af1ac34b2b77ba25ca9f78f04e552e4f573",
+            "before": "10000000000000000",
+            "after": "9465230000000000",
+            "delta": "534770000000000",
+            "reservedInLog": "534770000000000"
+          }
+        ],
+        "chargedEqualsOwed": true
+      },
+      {
+        "label": "approved TARGET-REVERTED (status 0, QuotaReserved present): the vault still pays gasUsed x effectiveGasPrice",
+        "block": 34256368,
+        "txs": [
+          {
+            "hash": "0x6191a074ca75bd7c627841ea98866ebef7825862933a971c177ae92b3dacca01",
+            "type": "0x53",
+            "status": "0x0",
+            "gasUsed": "34233",
+            "gasLimit": "150000",
+            "maxFeePerGas": "10000000000",
+            "effectiveGasPrice": "1000000000",
+            "quotaReserved": [
+              {
+                "sender": "0x15f9ee19fd0f3abd810a67d756eee494989cb092",
+                "reserved": "1500000000000000",
+                "remaining": "8500000000000000"
+              }
+            ]
+          }
+        ],
+        "owedWei": "34233000000000",
+        "vaultChargedWei": "34233000000000",
+        "vaultBefore": "409999965734000000000",
+        "vaultAfter": "409999931501000000000",
+        "registryLogsInBlock": 0,
+        "senderBudgetDeltas": [
+          {
+            "sender": "0x15f9ee19fd0f3abd810a67d756eee494989cb092",
+            "before": "10000000000000000",
+            "after": "8500000000000000",
+            "delta": "1500000000000000",
+            "reservedInLog": "1500000000000000"
+          }
+        ],
+        "chargedEqualsOwed": true
+      },
+      {
+        "label": "direct type-0x2 willPay",
+        "block": 34277324,
+        "txs": [
+          {
+            "hash": "0xa53e5054b64e46692771f1beea361dbf0d936e4154ac17e1a8485e5adb1cc20b",
+            "type": "0x2",
+            "status": "0x1",
+            "gasUsed": "36853",
+            "gasLimit": "120000",
+            "maxFeePerGas": "1000000000",
+            "effectiveGasPrice": "1000000000",
+            "quotaReserved": [
+              {
+                "sender": "0x2e9642dca1302acfaaf9f124382e9ac67605adf4",
+                "reserved": "60000000000000",
+                "remaining": "19806524000000000"
+              }
+            ]
+          }
+        ],
+        "owedWei": "0",
+        "vaultChargedWei": "0",
+        "vaultBefore": "409998801218000000000",
+        "vaultAfter": "409998801218000000000",
+        "registryLogsInBlock": 0,
+        "senderBudgetDeltas": [
+          {
+            "sender": "0x2e9642dca1302acfaaf9f124382e9ac67605adf4",
+            "before": "19866524000000000",
+            "after": "19806524000000000",
+            "delta": "60000000000000",
+            "reservedInLog": "60000000000000"
+          }
+        ],
+        "chargedEqualsOwed": true,
+        "note": "direct willPay: reserves budget, settles nothing (owed 0, vault delta 0)"
+      },
+      {
+        "label": "recent approved success",
+        "block": 34455214,
+        "txs": [
+          {
+            "hash": "0xaad7e656496d04321eb72bf2ae1fef1d896b109f79540cac6fd0e55168f3b6d9",
+            "type": "0x53",
+            "status": "0x1",
+            "gasUsed": "34266",
+            "gasLimit": "53477",
+            "maxFeePerGas": "10000000000",
+            "effectiveGasPrice": "1000000000",
+            "quotaReserved": [
+              {
+                "sender": "0xf69be2ad0957444c4c678abaad7b8a8f64e28100",
+                "reserved": "534770000000000",
+                "remaining": "8395690000000000"
+              }
+            ]
+          }
+        ],
+        "owedWei": "34266000000000",
+        "vaultChargedWei": "34266000000000",
+        "vaultBefore": "409994622021000000000",
+        "vaultAfter": "409994587755000000000",
+        "registryLogsInBlock": 0,
+        "senderBudgetDeltas": [
+          {
+            "sender": "0xf69be2ad0957444c4c678abaad7b8a8f64e28100",
+            "before": "8930460000000000",
+            "after": "8395690000000000",
+            "delta": "534770000000000",
+            "reservedInLog": "534770000000000"
+          }
+        ],
+        "chargedEqualsOwed": true
+      },
+      {
+        "label": "fresh approved success",
+        "block": 34480154,
+        "txs": [
+          {
+            "hash": "0x8c585438ae6dbbff8f1d28b96d97752446ef3560721cb5dfa1293de25220047e",
+            "type": "0x53",
+            "status": "0x1",
+            "gasUsed": "34266",
+            "gasLimit": "41120",
+            "maxFeePerGas": "1000000000",
+            "effectiveGasPrice": "1000000000",
+            "quotaReserved": [
+              {
+                "sender": "0xa948284a74a00613aa3cf1f33fee3b359047f61c",
+                "reserved": "41120000000000",
+                "remaining": "19808880000000000"
+              }
+            ]
+          }
+        ],
+        "owedWei": "34266000000000",
+        "vaultChargedWei": "34266000000000",
+        "vaultBefore": "409994587755000000000",
+        "vaultAfter": "409994553489000000000",
+        "registryLogsInBlock": 0,
+        "senderBudgetDeltas": [
+          {
+            "sender": "0xa948284a74a00613aa3cf1f33fee3b359047f61c",
+            "before": "19850000000000000",
+            "after": "19808880000000000",
+            "delta": "41120000000000",
+            "reservedInLog": "41120000000000"
+          }
+        ],
+        "chargedEqualsOwed": true
+      }
+    ],
+    "verdict": "PASS: 6 of 6 spot blocks have chargedWei == owed to the wei"
+  },
+  "K4": {
+    "criterion": ">= 1 included sponsored tx at <= 2.2 gwei in the window; record the MINIMUM included maxFeePerGas and the distribution",
+    "window": "34256218..34360217",
+    "events": 86,
+    "sponsoredTxs0x53": 83,
+    "directWillPayType2": 3,
+    "activityBlocks": 85,
+    "distinctSenders": 60,
+    "sumReservedWei": "59170922000000000",
+    "minIncludedMaxFeePerGasWei": "1000000000",
+    "maxFeeDistribution": {
+      "1 gwei": 8,
+      "2 gwei": 12,
+      "2.2 gwei": 9,
+      "10 gwei": 54
+    },
+    "txsAtOrBelow2_2gwei": 29,
+    "allMaxPriorityFeesZero": true,
+    "perTxTable": "evidence/k4-window-txs.json",
+    "verdict": "PASS"
+  },
+  "K5": {
+    "criterion": "DIFFERENTIAL smallest succeeding gas for eth_call {from B, to ReferenceApp, run(1), payer ChallengeSponsor} with and without payer; with-payer call succeeds at ceil(1.10 x 34,266) = 37,693",
+    "rawRequestShape": "eth_call params[0] = {from,to,data,value,maxFeePerGas,maxPriorityFeePerGas,gas,payer,payerData} sent through a plain fetch JSON-RPC body (see evidence/kill-tests-raw.jsonl, tags K5-with-payer and K5-without-payer)",
+    "smallestSucceedingGasWithPayer": 34266,
+    "smallestSucceedingGasWithoutPayer": 21513,
+    "deltaGas": 12753,
+    "at37693WithPayer": "OK",
+    "at34265WithPayer": "out of gas",
+    "estimateGas": {
+      "withPayerNoCeiling": "reverts (the node needs a gas ceiling for a capped sponsor; kit comment says the same)",
+      "withPayerCeiling300000": "0xae14 = 44,564 -> x1.20 = 53,477 = the gasLimit of 0x62cbe53c",
+      "withoutPayer": "0x715e = 29,022"
+    },
+    "finding": "The node honours the payer field (authorization gas 12,753). The smallest succeeding gas with payer equals the gasUsed of the real receipts (34,266), so a with-payer eth_call bisection is a faithful floor.",
+    "verdict": "PASS"
+  },
+  "K6": {
+    "criterion": "own encoder reproduces the EIP vector and >= 3 real Atlantic 0x53 hashes",
+    "eipVector": "sender_digest, payer_digest, signed_transaction, transaction_hash, sender and payer recovery all reproduce (test/codec53.test.ts)",
+    "realAtlanticTxs": "7 fixtures: hash reproduced from the RPC field values, sender recovered == from (test/codec53.test.ts)",
+    "independentCrossCheck": "cast to-rlp + cast keccak (no shared code) reproduces all of them: scripts/cast-crosscheck.mjs -> [true,true,true,true,true,true,true]",
+    "payerDataOnContractPayerPath": "0x (empty) on all fixtures, incl. payers TargetedSponsor and one third-party contract",
+    "nonzeroPriorityFee": "none observed: max_priority_fee_per_gas is 0 on all 83 window txs and on a 40-tx sample of later txs; the EIP vector (priority fee 1) covers the non-zero encoding",
+    "vitest": "offline, see evidence/test-run.txt for the real vitest output (EIP vector + real-tx anchors are in test/codec53.test.ts)",
+    "verdict": "PASS"
+  },
+  "K7": {
+    "criterion": "no new kit commit adding range reconciliation",
+    "kitHead": "9e5d8d65 (2026-12-09T14:32:49Z, merge of PR #2 feat/challenge-sponsor)",
+    "commitsAfterThatHead": 0,
+    "telegramDelta": "3 messages since the 11 Dec read (a prize-wallet question and replies); nothing on reconciliation, sizing or a rival tool",
+    "verdict": "PASS"
+  },
+  "K8": {
+    "criterion": "sender-paid fee shape on one population decline and one direct willPay",
+    "rows": [
+      {
+        "hash": "0xfa9ebef3cb307a584093cf52a495eae2c3529802c36a6a22b093f19a3caf6c8f",
+        "block": 34449210,
+        "type": "0x53",
+        "status": "0x0",
+        "nTxInBlock": 1,
+        "gasUsed": "27399",
+        "gasLimit": "150000",
+        "effectiveGasPrice": "1000000000",
+        "value": "1",
+        "balanceDeltaWei": "27399000000000",
+        "gasUsedTimesPrice": "27399000000000",
+        "gasLimitTimesPrice": "150000000000000",
+        "quotaReservedLogs": 0,
+        "shape": "gasUsed x effectiveGasPrice (value not debited)"
+      },
+      {
+        "hash": "0xa53e5054b64e46692771f1beea361dbf0d936e4154ac17e1a8485e5adb1cc20b",
+        "block": 34277324,
+        "type": "0x2",
+        "status": "0x1",
+        "nTxInBlock": 1,
+        "gasUsed": "36853",
+        "gasLimit": "120000",
+        "effectiveGasPrice": "1000000000",
+        "value": "0",
+        "balanceDeltaWei": "36853000000000",
+        "gasUsedTimesPrice": "36853000000000",
+        "gasLimitTimesPrice": "120000000000000",
+        "quotaReservedLogs": 1,
+        "shape": "gasUsed x effectiveGasPrice (value not debited)"
+      }
+    ],
+    "finding": "Both the declined 0x53 (value=1 attempt, status 0, no QuotaReserved, included in a block and charged to the sender) and the direct willPay are charged gasUsed x effectiveGasPrice to the sender, not gasLimit x price; the declined tx's value was not debited. The bundled gas-model page's \"charged by gas_limit at inclusion time\" is therefore not what a sender's balance shows afterwards.",
+    "verdict": "PASS (labels only)"
+  },
+  "abiFacts": {
+    "checkPayment": {
+      "kit-default (gas 53477, fee 10 gwei)": {
+        "decision": "Approved",
+        "reserveWei": "534770000000000",
+        "remainingWei": "10000000000000000"
+      },
+      "tight (gas 37693, fee 1 gwei)": {
+        "decision": "Approved",
+        "reserveWei": "37693000000000",
+        "remainingWei": "10000000000000000"
+      },
+      "value=1": {
+        "decision": "NonZeroValue",
+        "reserveWei": "0",
+        "remainingWei": "10000000000000000"
+      },
+      "wrong selector ping()": {
+        "decision": "WrongSelector",
+        "reserveWei": "0",
+        "remainingWei": "10000000000000000"
+      },
+      "gas above cap 300001": {
+        "decision": "GasLimitTooHigh",
+        "reserveWei": "0",
+        "remainingWei": "10000000000000000"
+      },
+      "wrong target": {
+        "decision": "WrongTarget",
+        "reserveWei": "0",
+        "remainingWei": "10000000000000000"
+      }
+    },
+    "liveGetters": {
+      "allowedTarget": "0x0000000000000000000000008c8bd92385a2945b1c9dc3e6e33b4b24e09c0983",
+      "allowedSelector": "0xa444f5e900000000000000000000000000000000000000000000000000000000",
+      "maxGasLimitPerTx": 300000,
+      "paused": "0x0000000000000000000000000000000000000000000000000000000000000000",
+      "registry": "0x0000000000000000000000006971878d08a820dcd2ac83a879752788ade4f6c5",
+      "maxGasPriceOfChallengeSponsorWei": "20000000000"
+    },
+    "quotaReservedTopic0": "0x4efe7c07b1c032b2c32c584cfba83ea44201aebdfc312825258a9961cceba599 = keccak256(\"QuotaReserved(address,uint64,uint256,uint256)\"), matched to a real log at block 34,256,492",
+    "selectors": {
+      "willPay": "0x1e0cf379",
+      "checkPayment": "0xba6e0dc6",
+      "granted": "0x85aa6e09",
+      "remainingBudgetWei": "0x41c354d9",
+      "lockedBalanceOf": "0x59355736",
+      "maxGasPriceOf": "0xf96f3820",
+      "run": "0xa444f5e9",
+      "ping": "0x5c36b186"
+    },
+    "kitDefaultSizing": "READ from the kit source at 9e5d8d65 (lib/gas_sizer.mjs + config.atlantic.json): maxFeePerGas = max(defaultMaxFeeGwei \"1\" gwei, max(eth_gasPrice, baseFee + tip)); with eth_gasPrice = 10 gwei live this is 10 gwei, so the effective default is 10 gwei and the config's \"1\" is only the floor. gasLimit = ceil(eth_estimateGas x 12000 bps) (+20%) where the estimate is taken with payer and the sponsor's gas cap as ceiling (44,564 -> 53,477), or fallbackGasLimit 150,000 when the estimate fails. Reservation = gasLimit x maxFeePerGas = 534,770 gwei on the estimate path, 1,500,000 gwei on the fallback path; both are the two most common values in the window.",
+    "sponsorPerTxGasCap": "maxGasLimitPerTx() = 300,000 read live (the over-cap decline probe depends on it)",
+    "explorer": {
+      "pharosscanTxPage": "HTTP 200 for https://atlantic.pharosscan.xyz/tx/0x62cbe53c... (a single-page app: 200 does not by itself prove the tx exists; the RPC reads above do)",
+      "socialscanApi": "https://api.socialscan.io/pharos-atlantic-testnet/v1/explorer/address/<addr>/transactions?size=100&page=N is keyless and returns transaction_type 83 rows incl. receipt_status and receipt_gas_used"
+    }
+  },
+  "populationNotes": {
+    "declinesAreIncluded": "status-0 0x53 txs naming the sponsor with NO QuotaReserved exist on chain and are charged to the sender (e.g. 0xfa9ebef3..., gasUsed 27,399): the \"rejected, no receipt\" model is wrong on v0.19; see K8.",
+    "otherPayers": "0x53 txs on this chain also name TargetedSponsor, FaucetSponsor and at least one third-party contract payer (0xc08c...): audit must filter by payer."
+  }
+}

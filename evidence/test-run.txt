@@ -1,0 +1,7 @@
+
+ RUN  v5.1.2 /Users/edycu/Hackathon/others/pharos-gasless-bounty-2026/settleprove/build
+
+
+ Test Files  3 passed (3)
+      Tests  45 passed (45)
+
