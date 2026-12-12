@@ -30,6 +30,11 @@ case "$mode" in
     # shellcheck disable=SC2086
     same "audit --tx over the 7 boundary hashes" evidence/audit-tx-boundaries.txt $CLI audit --tx $HASHES --replay $CACHE
     same "prove --verify evidence (all gates)" evidence/verify-live.txt $CLI prove --verify evidence --replay $CACHE
+    # the read-only isolation previews (C spoof, gas cap): the addresses and the pinned block come from the committed JSON
+    ISO_TMP=$(mktemp)
+    eval "$(node -e "const d=JSON.parse(require('fs').readFileSync('evidence/isolation-probes.json','utf8'));console.log('export PHAROS_ADDR_A='+d.accounts.A+' PHAROS_ADDR_B='+d.accounts.B+' PHAROS_ADDR_C='+d.accounts.C+' ISO_BLOCK='+d.block)")"
+    if node scripts/probe-isolation.mjs --replay evidence/rpc-cache-isolation --block "$ISO_BLOCK" --out "$ISO_TMP" >/dev/null 2>&1 && cmp -s "$ISO_TMP" evidence/isolation-probes.json; then echo "IDENTICAL  probe-isolation previews (C spoof, gas cap) vs evidence/isolation-probes.json"; else echo "DIFFERENT  probe-isolation previews vs evidence/isolation-probes.json"; fail=1; fi
+    rm -f "$ISO_TMP"
     $CLI prove --proof evidence --replay $CACHE --out "$PROOF_TMP" 2>/dev/null
     # the stamp block (client version, head, clock) is a live read: compare everything after it
     strip() { sed '/^## Stamp/,/^_Everything below/d' "$1"; }
