@@ -1,7 +1,7 @@
 /**
  * `prove` dry run: the boundary plan T0-T6 of build-plan section 2, each send predicted with the sponsor's own
  * `checkPayment` and an `eth_call` with `payer`, the caps checked, plus a read-only reviewer preflight.
- * READS ONLY. This module never imports a signer and never reads PHAROS_KEY_*; the send path is not built here.
+ * READS ONLY. This module never imports a signer and never reads a private-key variable; the send path is not built here.
  */
 import { SELECTORS } from '../abi.js';
 import { Rpc, RpcError } from '../rpc.js';

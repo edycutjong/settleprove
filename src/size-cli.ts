@@ -4,7 +4,7 @@ import { Rpc } from './rpc.js';
 import { computeSize, GWEI, headroom, type SizePlan } from './sizer.js';
 import { jsonReplacer, groupWei } from './util.js';
 import type { Hex } from './types.js';
-import { Usage, isAddr, isHex, rpcLabel } from './cli.js';
+import { Usage, isAddr, isHex, rpcLabel } from './common.js';
 
 const gwei = (w: bigint): string => `${w / GWEI}.${(w % GWEI).toString().padStart(9, '0').replace(/0+$/, '') || '0'}`;
 

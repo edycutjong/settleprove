@@ -4,7 +4,7 @@ import { CHALLENGE_SPONSOR } from '../chain.js';
 import { Rpc } from '../rpc.js';
 import { groupWei, jsonReplacer } from '../util.js';
 import type { Hex } from '../types.js';
-import { Usage, isAddr, rpcLabel } from '../cli.js';
+import { Usage, isAddr, rpcLabel } from '../common.js';
 import { buildPlan, REFERENCE_APP_DEFAULT, type PlanResult } from './plan.js';
 import { CAPS } from './budget.js';
 

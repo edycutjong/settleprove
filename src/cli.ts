@@ -7,7 +7,8 @@ import { parseArgs } from 'node:util';
 import { writeFileSync } from 'node:fs';
 import { CHALLENGE_SPONSOR, Chain, REGISTRY_DEFAULT } from './chain.js';
 import { runAudit } from './engine.js';
-import { DEFAULT_RPC_URL, Rpc, hexQty } from './rpc.js';
+import { Rpc } from './rpc.js';
+import { Usage, isAddr, rpcLabel } from './common.js';
 import { blockLine, budgetLines, footer, header, jsonl, layout, ledgerHeader, rowLine } from './report.js';
 import type { Hex } from './types.js';
 
@@ -23,13 +24,6 @@ env: PHAROS_RPC_URL (default public Atlantic endpoint), PHAROS_SPONSOR (default 
      PHAROS_ADDR_A / PHAROS_ADDR_B / PHAROS_ADDR_C (prove), PHAROS_REFERENCE_APP.
 exit: 0 clean | 1 finding | 2 usage, RPC or replay-cache error`;
 
-const isAddr = (s: string): s is Hex => /^0x[0-9a-fA-F]{40}$/.test(s);
-const isHex = (s: string): s is Hex => /^0x([0-9a-fA-F]{2})*$/.test(s);
-
-export function rpcLabel(url: string | undefined): string {
-  if (!url || url === DEFAULT_RPC_URL) return new URL(DEFAULT_RPC_URL).host;
-  return '<custom>';
-}
 
 function useColor(noColor: boolean | undefined): boolean {
   return !noColor && !process.env.NO_COLOR && process.stdout.isTTY === true;
@@ -123,8 +117,6 @@ function parseBlock(x: string, flag: string): number {
   return Number(x.trim());
 }
 
-class Usage extends Error {}
-
 async function main(argv: string[]): Promise<number> {
   const [cmd, ...rest] = argv;
   if (cmd === undefined) { console.error(HELP); return 2; }
@@ -146,5 +138,4 @@ async function main(argv: string[]): Promise<number> {
   return 2;
 }
 
-export { Usage, isAddr, isHex, hexQty };
 process.exitCode = await main(process.argv.slice(2));
