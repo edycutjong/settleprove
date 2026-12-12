@@ -172,6 +172,7 @@ Node 20+. No keys and no wallet for any read command. `PHAROS_RPC_URL` is option
 ### Installation
 
 ```bash
+git clone https://github.com/edycutjong/settleprove && cd settleprove
 npm ci && npm run build                                   # no global install, no npx package
 scripts/reproduce.sh offline                              # no network, no keys: 7 byte-for-byte comparisons, exit 0 only if all are identical
 node dist/cli.js audit --tx 0xa4075c6a1f2d0089d44d5c71cbe90d308795e9d721eab625da415cdb76341185 --replay evidence/rpc-cache   # who paid, offline
@@ -189,7 +190,7 @@ npm run verify-boundaries                                             # re-read 
 
 `--ci` prints JSONL. Exit codes: `0` clean, `1` a finding, `2` usage, RPC or replay-cache error. Nothing is sent unless you pass a send flag to `prove`; `prove` with no flags is a dry run.
 
-**Reproduce with fresh accounts.** Export `PHAROS_ADDR_A` and `PHAROS_ADDR_B` (public addresses) and run `node dist/cli.js prove` for the preflight and dry-run plan. The keyless `prove --verify evidence` and `prove --proof evidence` re-read the committed run. Sending your own boundary run needs the two private keys in the environment and is the only mutating path (`prove --broadcast`, refused a second time without `--force`, with per-account quota caps in `src/prove/budget.ts`).
+**Reproduce with fresh accounts.** Export `PHAROS_ADDR_A` and `PHAROS_ADDR_B` (public addresses) and run `node dist/cli.js prove` for the preflight and dry-run plan. The keyless `prove --verify evidence` and `prove --proof evidence` re-read the committed run. Sending your own boundary run needs `PHAROS_KEY_A` and `PHAROS_KEY_B` (the private keys of the two addresses, set in the environment or a local `.env`, never committed; see `.env.example`) and is the only mutating path (`prove --broadcast`, refused a second time without `--force`, with per-account quota caps in `src/prove/budget.ts`).
 
 **For agents:** [`SKILL.md`](SKILL.md) maps each question to its command, with the exit paths.
 
