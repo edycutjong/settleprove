@@ -1,0 +1,52 @@
+---
+name: settleprove
+description: Read-only fee-attribution reconciler for Pharos type-0x53 sponsored transactions. Use it to find out who paid for a sponsored tx and how much quota it debited (audit --tx), to audit a sponsor's vault against receipts over a block range (audit), to shrink a call's reservation (size), and to re-verify a boundary run offline (prove --verify). Atlantic Testnet, no keys needed for any read command.
+---
+
+# settleprove
+
+Reconciles three books for a Pharos sponsor (the SponsorRegistry vault, each sender's quota budget, each sender's own balance) against the receipts of the type-0x53 transactions it sponsored. Output is enum verdicts and evidence tiers, never a probability.
+
+## Setup (once)
+
+```
+npm ci && npm run build        # Node 20+; no global install, no npx package
+```
+
+Environment (names only; the CLI reads the process environment, never a `.env` file):
+`PHAROS_RPC_URL` (default: the public Atlantic endpoint, 500 requests per 5 minutes), `PHAROS_SPONSOR` (default: ChallengeSponsor `0xfa219F1493D5ee63cEbC266327E40F0A299D431B`), `PHAROS_ADDR_A`, `PHAROS_ADDR_B` (public addresses, `prove` only). Private keys (`PHAROS_KEY_A`, `PHAROS_KEY_B`) are read only by `prove --broadcast` and `prove --no-send`; no other command touches them.
+
+## Which command answers which question
+
+| question | command |
+|---|---|
+| Who paid for this tx, how much quota did it debit, and why? | `node dist/cli.js audit --tx 0xHASH [0xHASH ...]` |
+| Does the sponsor's vault match its receipts over a range? | `node dist/cli.js audit --from-block N --to-block M` |
+| What is declined or reserved-without-settlement in these specific blocks? | `node dist/cli.js audit --blocks N,M` |
+| How much quota will my call reserve, and what is the smallest safe sizing? | `node dist/cli.js size --sender 0x.. --target 0x.. --data 0x..` |
+| Preflight (grants, budgets, balances) and the dry-run boundary plan for my two accounts, nothing sent | `node dist/cli.js prove` (needs `PHAROS_ADDR_A`, `PHAROS_ADDR_B`) |
+| Do the committed boundary hashes still verify? | `npm run verify-boundaries` (live), or `node dist/cli.js prove --verify evidence --replay evidence/rpc-cache` (offline) |
+| Render the proof file | `node dist/cli.js prove --proof evidence --out SUBMISSION_PROOF.md` |
+
+`--ci` prints JSONL (one record per tx or block, the summary last, wei as decimal strings). `--cache-dir D` records every block-pinned request; `--replay D` answers only from that cache and exits 2 with the missing items on any miss (it never goes live).
+
+## Reading a result
+
+- Per-tx verdicts: `SPONSORED_OK`, `APPROVED_TARGET_REVERTED`, `DECLINED_SENDER_PAID`, `RESERVED_WITHOUT_SPONSORED_TX`, `UNRESOLVED`.
+- Per-block verdicts: `MATCHED`, `PARTIAL_DEBIT`, `NOT_RECONCILABLE`, `UNEXPLAINED`. Only `UNEXPLAINED` is a finding, and it is headlined only after `node scripts/recompute-block.mjs --blocks N` (independent raw-RPC recomputation) agrees.
+- Evidence tiers: `VERIFIED` (observed directly), `INFERRED` (concluded from an absence or a computed price), `UNOBSERVABLE` (the node did not return what the claim needs). Quote the tier with the verdict.
+- Identity: `audit --tx` re-derives the hash and sender from the RPC's own fields; `VERIFIED` means exactly that.
+- The vault claim is premise-qualified: no registry write seen in the block's txs or logs, traces are off.
+
+Exit codes: `0` clean, `1` a finding (an `UNEXPLAINED` block, a budget-book mismatch, a hash outside the sponsor's books, a verify mismatch), `2` usage, RPC or replay-cache error.
+
+## Safety rules for an agent
+
+- Every command above is read-only. The only command that spends testnet quota is `prove --broadcast`: never run it unless the human asked for it, never from an unattended job, and read its dry-run table first (`prove` without flags). `--no-send` signs but sends nothing.
+- Never print, log or commit a private key. Never create extra wallets for it: the bounty credits only the assigned accounts.
+- Sizing advice from `size` is a measured reservation for one call at one block; quote its output, do not extrapolate to other calls.
+- Atlantic Testnet only; state the `web3_clientVersion` (printed by `prove --proof`) when reporting a finding.
+
+## Where the evidence lives
+
+`SUBMISSION_PROOF.md` (boundary run, one row per tx), `evidence/` (request cache, audit outputs, run records), `docs/FINDINGS.md` (aggregates over two real ranges), `docs/FEE-ATTRIBUTION.md` (the model), `docs/DX-NOTES.md` (friction log).

@@ -1,6 +1,5 @@
 tx 0xa4075c6a1f2d0089d44d5c71cbe90d308795e9d721eab625da415cdb76341185
   explorer   https://atlantic.pharosscan.xyz/tx/0xa4075c6a1f2d0089d44d5c71cbe90d308795e9d721eab625da415cdb76341185
-  machine    https://atlantic.socialscan.io/api/v1/transaction/0xa4075c6a1f2d0089d44d5c71cbe90d308795e9d721eab625da415cdb76341185
   identity   VERIFIED  hash and sender re-derived from the RPC's own fields (sender
              0x3c7f88bd88b7b0e52adcca7aa15c62bbd23c9910, payer 0xfa219f1493d5ee63cebc266327e40f0a299d431b)
   position   block 34483699 index 0  type 0x53  status 1  sponsor 0xfa219f1493d5ee63cebc266327e40f0a299d431b (tx payer field)
@@ -26,7 +25,6 @@ tx 0xa4075c6a1f2d0089d44d5c71cbe90d308795e9d721eab625da415cdb76341185
 
 tx 0x3e3c74016c1b27f8f444fdf3b98b69f4ce605717f7c532dff300ae3a4d862a12
   explorer   https://atlantic.pharosscan.xyz/tx/0x3e3c74016c1b27f8f444fdf3b98b69f4ce605717f7c532dff300ae3a4d862a12
-  machine    https://atlantic.socialscan.io/api/v1/transaction/0x3e3c74016c1b27f8f444fdf3b98b69f4ce605717f7c532dff300ae3a4d862a12
   identity   VERIFIED  hash and sender re-derived from the RPC's own fields (sender
              0xcde6760ad0b4ff52bcf626a35299c6808d935e57, payer 0xfa219f1493d5ee63cebc266327e40f0a299d431b)
   position   block 34483704 index 0  type 0x53  status 0  sponsor 0xfa219f1493d5ee63cebc266327e40f0a299d431b (tx payer field)
@@ -53,7 +51,6 @@ tx 0x3e3c74016c1b27f8f444fdf3b98b69f4ce605717f7c532dff300ae3a4d862a12
 
 tx 0x24f7c818e914c5fe8efd3e4c9725135249b97e6e09be322a88bbab81e6038833
   explorer   https://atlantic.pharosscan.xyz/tx/0x24f7c818e914c5fe8efd3e4c9725135249b97e6e09be322a88bbab81e6038833
-  machine    https://atlantic.socialscan.io/api/v1/transaction/0x24f7c818e914c5fe8efd3e4c9725135249b97e6e09be322a88bbab81e6038833
   identity   VERIFIED  type 0x2: hash and sender re-derived from the RPC fields (sender
              0xcde6760ad0b4ff52bcf626a35299c6808d935e57)
   position   block 34483709 index 0  type 0x2  status 1  sponsor 0xfa219f1493d5ee63cebc266327e40f0a299d431b (default)
@@ -74,7 +71,6 @@ tx 0x24f7c818e914c5fe8efd3e4c9725135249b97e6e09be322a88bbab81e6038833
 
 tx 0xfbb7e9aa58226cbf9f88b49318d0a1adb8876a0c5b1377754ef70a8278bdf5a9
   explorer   https://atlantic.pharosscan.xyz/tx/0xfbb7e9aa58226cbf9f88b49318d0a1adb8876a0c5b1377754ef70a8278bdf5a9
-  machine    https://atlantic.socialscan.io/api/v1/transaction/0xfbb7e9aa58226cbf9f88b49318d0a1adb8876a0c5b1377754ef70a8278bdf5a9
   identity   VERIFIED  hash and sender re-derived from the RPC's own fields (sender
              0xcde6760ad0b4ff52bcf626a35299c6808d935e57, payer 0xfa219f1493d5ee63cebc266327e40f0a299d431b)
   position   block 34483714 index 0  type 0x53  status 0  sponsor 0xfa219f1493d5ee63cebc266327e40f0a299d431b (tx payer field)
@@ -98,7 +94,6 @@ tx 0xfbb7e9aa58226cbf9f88b49318d0a1adb8876a0c5b1377754ef70a8278bdf5a9
 
 tx 0x19c0abc7d03257ac7c2beed92022cf3b02b657969b896a125edb7d7ef04a123e
   explorer   https://atlantic.pharosscan.xyz/tx/0x19c0abc7d03257ac7c2beed92022cf3b02b657969b896a125edb7d7ef04a123e
-  machine    https://atlantic.socialscan.io/api/v1/transaction/0x19c0abc7d03257ac7c2beed92022cf3b02b657969b896a125edb7d7ef04a123e
   identity   VERIFIED  hash and sender re-derived from the RPC's own fields (sender
              0xcde6760ad0b4ff52bcf626a35299c6808d935e57, payer 0xfa219f1493d5ee63cebc266327e40f0a299d431b)
   position   block 34483719 index 0  type 0x53  status 0  sponsor 0xfa219f1493d5ee63cebc266327e40f0a299d431b (tx payer field)
@@ -122,7 +117,6 @@ tx 0x19c0abc7d03257ac7c2beed92022cf3b02b657969b896a125edb7d7ef04a123e
 
 tx 0x1dd67d816308961aca3fdcdf2b371b6a2c86f2d081bbb5c5013aad1751a5c417
   explorer   https://atlantic.pharosscan.xyz/tx/0x1dd67d816308961aca3fdcdf2b371b6a2c86f2d081bbb5c5013aad1751a5c417
-  machine    https://atlantic.socialscan.io/api/v1/transaction/0x1dd67d816308961aca3fdcdf2b371b6a2c86f2d081bbb5c5013aad1751a5c417
   identity   VERIFIED  hash and sender re-derived from the RPC's own fields (sender
              0xcde6760ad0b4ff52bcf626a35299c6808d935e57, payer 0xfa219f1493d5ee63cebc266327e40f0a299d431b)
   position   block 34483724 index 0  type 0x53  status 1  sponsor 0xfa219f1493d5ee63cebc266327e40f0a299d431b (tx payer field)
@@ -148,7 +142,6 @@ tx 0x1dd67d816308961aca3fdcdf2b371b6a2c86f2d081bbb5c5013aad1751a5c417
 
 tx 0xcb7d98f3657dac3b35e24c697c41bd42bdde3043b9e89fcee62fcab346012f65
   explorer   https://atlantic.pharosscan.xyz/tx/0xcb7d98f3657dac3b35e24c697c41bd42bdde3043b9e89fcee62fcab346012f65
-  machine    https://atlantic.socialscan.io/api/v1/transaction/0xcb7d98f3657dac3b35e24c697c41bd42bdde3043b9e89fcee62fcab346012f65
   identity   VERIFIED  hash and sender re-derived from the RPC's own fields (sender
              0xcde6760ad0b4ff52bcf626a35299c6808d935e57, payer 0xfa219f1493d5ee63cebc266327e40f0a299d431b)
   position   block 34483730 index 0  type 0x53  status 1  sponsor 0xfa219f1493d5ee63cebc266327e40f0a299d431b (tx payer field)

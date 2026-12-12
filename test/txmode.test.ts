@@ -142,3 +142,12 @@ describe('prove --proof (offline replay)', () => {
     expect(run(['prove', '--proof', 'evidence', '--broadcast']).status).toBe(2);
   });
 });
+
+describe('scripts/reproduce.sh offline (the reviewer path)', () => {
+  it('re-renders every committed output byte for byte with the network blocked', () => {
+    const r = spawnSync('bash', [join(ROOT, 'scripts', 'reproduce.sh'), 'offline'], { cwd: ROOT, env: process.env, encoding: 'utf8' });
+    expect(r.stdout).not.toMatch(/DIFFERENT/);
+    expect(r.stdout.match(/IDENTICAL/g)).toHaveLength(6);
+    expect(r.status).toBe(0);
+  }, 60_000);
+});
