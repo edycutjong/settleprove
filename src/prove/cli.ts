@@ -7,9 +7,11 @@ import type { Hex } from '../types.js';
 import { Usage, isAddr, rpcLabel } from '../common.js';
 import { buildPlan, REFERENCE_APP_DEFAULT, runData, type PlanResult } from './plan.js';
 import { CAPS } from './budget.js';
+import { loadKeys, runSends } from './send.js';
+import { renderVerify, runVerify } from './verify.js';
 
 const gwei = (w: bigint): string => `${w / 1_000_000_000n}.${(w % 1_000_000_000n).toString().padStart(9, '0').replace(/0+$/, '') || '0'}`;
-const DISABLED = ['broadcast', 'no-send', 'verify', 'proof'] as const;
+const DISABLED = ['proof'] as const;
 
 /** Largest gasUsed seen for this exact calldata among status-1 SPONSORED_OK rows of an `audit --jsonl` file (the T0 gas floor input). */
 export function populationFloor(path: string, calldata: string): bigint | null {
@@ -32,7 +34,7 @@ export function renderPlan(p: PlanResult): string[] {
   o.push(`  maxGasPriceOf ${gwei(pf.maxGasPriceWei)} gwei | base fee ${gwei(pf.baseFeeWei)} gwei | chain ${pf.chainId} | payer returned by this RPC: ${pf.payerSupported ? 'yes' : 'NO'} | state at block ${pf.historyProbe.block}: ${pf.historyProbe.readable ? 'readable' : 'NOT readable (pruned)'}`);
   for (const pr of pf.problems) o.push(`  PROBLEM: ${pr}`);
   o.push('');
-  o.push('plan (dry run: nothing is signed or sent; --broadcast is not built in this release)');
+  o.push('plan (dry run: nothing is signed or sent; --broadcast sends, --no-send signs only)');
   o.push('  id  acct  call                                      gas x maxFee (wei)              reserve (wei)   checkPayment / predictor');
   for (const r of p.rows) {
     const reserve = r.check && r.check.decision === 'Approved' ? groupWei(r.check.reserveWei) : `<= ${groupWei(r.reserveWorstCaseWei)}`;
@@ -54,11 +56,21 @@ export async function cmdProve(argv: string[]): Promise<number> {
     args: argv,
     options: {
       sponsor: { type: 'string' }, rpc: { type: 'string' }, ci: { type: 'boolean' }, population: { type: 'string' }, 'plan-out': { type: 'string' },
-      broadcast: { type: 'boolean' }, 'no-send': { type: 'boolean' }, verify: { type: 'string' }, proof: { type: 'string' },
+      broadcast: { type: 'boolean' }, 'no-send': { type: 'boolean' }, verify: { type: 'string' }, proof: { type: 'string' }, replay: { type: 'string' }, force: { type: 'boolean' }, 'runs-dir': { type: 'string' },
     },
     strict: true,
   });
-  for (const f of DISABLED) if (v[f] !== undefined) throw new Usage(`--${f} is not built in this release (the dry run is the only prove mode; the send path arrives with the boundary run)`);
+  for (const f of DISABLED) if (v[f] !== undefined) throw new Usage(`--${f} is not built in this release`);
+  if (v.broadcast && v['no-send']) throw new Usage('--broadcast and --no-send are mutually exclusive');
+  if (v.verify !== undefined) {
+    if (v.broadcast || v['no-send']) throw new Usage('--verify is read-only and takes no send flag');
+    const vr = new Rpc({ url: v.rpc ?? process.env.PHAROS_RPC_URL, cacheDir: v.replay, replay: v.replay !== undefined });
+    const res = await runVerify(v.verify, vr);
+    process.stderr.write(`settleprove prove --verify  ${v.replay ? `REPLAY (${v.replay})` : `LIVE rpc ${rpcLabel(v.rpc ?? process.env.PHAROS_RPC_URL)}`}  live ${vr.stats.liveRequests} requests, cache hits ${vr.stats.cacheHits}\n`);
+    if (v.ci) process.stdout.write(JSON.stringify({ kind: 'verify', ...res }, jsonReplacer) + '\n');
+    else process.stdout.write(renderVerify(res).join('\n') + '\n');
+    return res.misses.length && v.replay ? 2 : res.ok ? 0 : 1;
+  }
   const sponsor = (v.sponsor ?? process.env.PHAROS_SPONSOR ?? CHALLENGE_SPONSOR) as string;
   if (!isAddr(sponsor)) throw new Usage('--sponsor must be a 20-byte hex address');
   const addr = (name: string): Hex | undefined => {
@@ -73,11 +85,19 @@ export async function cmdProve(argv: string[]): Promise<number> {
   if (A.toLowerCase() === B.toLowerCase()) throw new Usage('PHAROS_ADDR_A and PHAROS_ADDR_B must be different accounts');
   const reference = (process.env.PHAROS_REFERENCE_APP || REFERENCE_APP_DEFAULT) as string;
   if (!isAddr(reference)) throw new Usage('PHAROS_REFERENCE_APP must be a 20-byte hex address');
+  // signing modes fail fast (before any network call) when a key is missing or does not control its public address
+  const keys = v.broadcast || v['no-send'] ? loadKeys(process.env, { A, B }) : undefined;
   const popPath = v.population ?? (existsSync('evidence/audit-pinned-window.jsonl') ? 'evidence/audit-pinned-window.jsonl' : undefined);
   const t0Data = runData(1n);
   const floor = popPath ? populationFloor(popPath, t0Data) : null;
   const rpc = new Rpc({ url: v.rpc ?? process.env.PHAROS_RPC_URL });
   const plan = await buildPlan(rpc, { A, B, C: addr('PHAROS_ADDR_C'), sponsor: sponsor as Hex, reference: reference as Hex }, { populationFloor: floor });
+  if (v.broadcast || v['no-send']) {
+    const res = await runSends({ rpc, env: { A, B, C: addr('PHAROS_ADDR_C'), sponsor: sponsor as Hex, reference: reference as Hex }, keys: keys!, plan, runsDir: v['runs-dir'] ?? 'runs', broadcast: v.broadcast === true, force: v.force === true, log: (l) => process.stderr.write(l + '\n') });
+    for (const r of res.refused) process.stderr.write(`refused/skipped: ${r}\n`);
+    process.stdout.write(JSON.stringify({ kind: 'send', ok: res.ok, runDir: res.runDir, refused: res.refused, ledger: res.ledger, signed: res.signed }, jsonReplacer, 2) + '\n');
+    return res.ok && !res.ledger?.blocked ? 0 : 1;
+  }
   if (v['plan-out']) writeFileSync(v['plan-out'], JSON.stringify({ kind: 'plan', dryRun: true, ...plan }, jsonReplacer, 2) + '\n');
   if (v.ci) process.stdout.write(JSON.stringify({ kind: 'plan', dryRun: true, ...plan }, jsonReplacer) + '\n');
   else {

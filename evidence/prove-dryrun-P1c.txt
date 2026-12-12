@@ -1,0 +1,29 @@
+reviewer preflight (read-only, block 34483638, sponsor 0xfa219F1493D5ee63cEbC266327E40F0A299D431B)
+  account  granted  remaining budget (wei)      nonce  native balance (wei)
+  A        true       20_000_000_000_000_000      1  19_979_000_000_000_000
+  B        true       10_000_000_000_000_000      1  19_979_000_000_000_000
+  C        false                           0      1  19_979_000_000_000_000
+  worst-case sender-paid fees of the plan: A 255_750_000_000_000 wei, B 0 wei
+  maxGasPriceOf 20.0 gwei | base fee 1.0 gwei | chain 688689 | payer returned by this RPC: yes | state at block 34256291: readable
+
+plan (dry run: nothing is signed or sent; --broadcast sends, --no-send signs only)
+  id  acct  call                                      gas x maxFee (wei)              reserve (wei)   checkPayment / predictor
+  T0  B     B control: run(1) sized by `size`         37693 x 2_000_000_000               75_386_000_000_000   Approved: ok
+      expect SPONSORED_OK
+  T1  A     A run(0): approved, target reverts        37693 x 2_000_000_000               75_386_000_000_000   Approved: would-revert
+      expect APPROVED_TARGET_REVERTED
+      note: eth_call reverts, as predicted (node message: "execution reverted:")
+  T6  A     A direct willPay (self-paid, type 0x2)    52489 x 2_000_000_000               21_000_000_000_000   Approved: direct-reserve
+      expect RESERVED_WITHOUT_SPONSORED_TX
+      note: the tx's own gas = estimate 47717 + 10%; A pays it itself
+  T2  A     A run(1) with value 1                     37693 x 2_000_000_000            <= 75_386_000_000_000   NonZeroValue: would-decline: NonZeroValue
+      expect DECLINED_SENDER_PAID | REJECTED_BEFORE_INCLUSION | NOT_INCLUDED
+  T5  A     A ping() (selector not allowed)           37693 x 2_000_000_000            <= 75_386_000_000_000   WrongSelector: would-decline: WrongSelector
+      expect DECLINED_SENDER_PAID | REJECTED_BEFORE_INCLUSION | NOT_INCLUDED
+  T3  A     A run(1) at kit-default sizing (optional) 53477 x 10_000_000_000             534_770_000_000_000   Approved: ok
+      expect SPONSORED_OK
+  T4  A     A run(1) at `size` output (optional)      37693 x 2_000_000_000               75_386_000_000_000   Approved: ok
+      expect SPONSORED_OK
+
+caps (build-plan section 2): 6/6 type-0x53, 1/1 direct willPay, 7/7 sends, 4/4 approved reservations; worst case A 857_314_000_000_000 / 4_000_000_000_000_000 wei, B 75_386_000_000_000 / 2_000_000_000_000_000 wei  OK
+T0 gas floor from the population: 37693

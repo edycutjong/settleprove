@@ -42,6 +42,7 @@ export interface RpcLog {
 export interface RpcReceipt {
   transactionHash: Hex;
   transactionIndex: Hex;
+  blockNumber?: Hex;
   from: Hex;
   to: Hex | null;
   status: Hex;

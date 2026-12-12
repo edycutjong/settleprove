@@ -1,0 +1,157 @@
+/**
+ * `prove --verify <evidence-dir>`: the brief's boundary-verification script. Keyless and read-only. Re-reads every
+ * boundary tx recorded in `send-ledger.json` from the RPC (LIVE) or from a cache (`--replay`), re-derives the hash and
+ * sender from the RPC's own fields, classifies the tx and its block with the same engine as `audit`, and checks the
+ * result against the expectations frozen in `plan.json` (its sha256 is in the ledger).
+ */
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { recoverTransactionAddress, keccak256 } from 'viem';
+import { Chain, REGISTRY_DEFAULT } from '../chain.js';
+import { runAudit } from '../engine.js';
+import { verifyRpcIdentity, type RpcTx53 } from '../codec53.js';
+import { Rpc } from '../rpc.js';
+import type { Hex } from '../types.js';
+import { groupWei, sameAddr } from '../util.js';
+import type { Ledger } from './send.js';
+
+export interface VerifyRow {
+  id: string;
+  hash: Hex | null;
+  expected: string;
+  observed: string;
+  ok: boolean;
+  identity: string;
+  explorer: string | null;
+  notes: string[];
+}
+
+export interface VerifyResult {
+  rows: VerifyRow[];
+  blockVerdicts: { block: number; verdict: string; basis: string }[];
+  gates: { name: string; ok: boolean; detail: string }[];
+  planShaOk: boolean;
+  ok: boolean;
+  misses: string[];
+}
+
+interface FrozenRow { id: string; account: 'A' | 'B'; sender: Hex; expect: string; kind: '0x53' | '0x2' }
+
+const EXPLORER = 'https://atlantic.pharosscan.xyz/tx/';
+
+/** Re-derive hash and sender of a type-0x2 tx from the RPC's own fields (the T6 path). */
+async function identity1559(j: Record<string, unknown>): Promise<{ ok: boolean; note: string }> {
+  try {
+    const fields = j as { hash: Hex; from: string; type: string; chainId: string; nonce: string; maxFeePerGas: string; maxPriorityFeePerGas: string; gas: string; to: Hex; value: string; input: Hex; v: string; r: Hex; s: Hex; yParity?: string; accessList?: { address: Hex; storageKeys: Hex[] }[] };
+    const { serializeTransaction } = await import('viem');
+    const yParity = fields.yParity !== undefined ? Number(BigInt(fields.yParity)) : Number(BigInt(fields.v));
+    const serialized = serializeTransaction({
+      type: 'eip1559', chainId: Number(BigInt(fields.chainId)), nonce: Number(BigInt(fields.nonce)), maxFeePerGas: BigInt(fields.maxFeePerGas), maxPriorityFeePerGas: BigInt(fields.maxPriorityFeePerGas),
+      gas: BigInt(fields.gas), to: fields.to, value: BigInt(fields.value), data: fields.input, accessList: (fields.accessList ?? []).map((a) => ({ address: a.address, storageKeys: a.storageKeys ?? [] })),
+    }, { r: fields.r, s: fields.s, yParity: yParity as 0 | 1 });
+    const hash = keccak256(serialized);
+    const sender = await recoverTransactionAddress({ serializedTransaction: serialized as never });
+    const ok = hash.toLowerCase() === fields.hash.toLowerCase() && sender.toLowerCase() === fields.from.toLowerCase();
+    return { ok, note: ok ? 'hash and sender re-derived from the RPC fields' : `re-derivation differs (hash ${hash}, sender ${sender})` };
+  } catch (e) {
+    return { ok: false, note: `could not re-derive: ${(e as Error).message}` };
+  }
+}
+
+export async function runVerify(dir: string, rpc: Rpc, sponsorOverride?: Hex): Promise<VerifyResult> {
+  const ledgerPath = join(dir, 'send-ledger.json');
+  const planPath = join(dir, 'plan.json');
+  if (!existsSync(ledgerPath) || !existsSync(planPath)) throw new Error(`${dir} has no send-ledger.json / plan.json (expected the promoted run evidence)`);
+  const ledger = JSON.parse(readFileSync(ledgerPath, 'utf8')) as Ledger;
+  const planRaw = readFileSync(planPath);
+  const planShaOk = createHash('sha256').update(planRaw).digest('hex') === ledger.planSha256;
+  const plan = JSON.parse(planRaw.toString('utf8')) as { rows: FrozenRow[] };
+  const frozen = new Map(plan.rows.map((r) => [r.id, r]));
+  const sponsor = sponsorOverride ?? ledger.sponsor;
+  const misses: string[] = [];
+
+  const sent = ledger.sends.filter((s) => s.hash && (s.state === 'included' || s.state === 'not_included' || s.state === 'rejected'));
+  const included = sent.filter((s) => s.state === 'included' && s.blockNumber !== undefined);
+  const blocks = [...new Set(included.map((s) => s.blockNumber!))].sort((a, b) => a - b);
+  const audit = blocks.length ? await runAudit({ chain: new Chain(rpc), sponsor, registry: REGISTRY_DEFAULT, blocks, concurrency: 2 }) : null;
+  for (const m of audit?.misses ?? []) misses.push(m.what);
+  const rowByHash = new Map((audit?.rows ?? []).map((r) => [r.hash.toLowerCase(), r]));
+
+  const rows: VerifyRow[] = [];
+  for (const s of sent) {
+    const base = s.id.replace("'", '');
+    const f = frozen.get(base);
+    const expected = f?.expect ?? '(not in the frozen plan)';
+    const notes: string[] = [];
+    let observed = s.state === 'rejected' ? 'REJECTED_BEFORE_INCLUSION' : s.state === 'not_included' ? 'NOT_INCLUDED' : 'UNKNOWN';
+    let identity = 'n/a';
+    let ok = false;
+    if (s.state === 'included') {
+      try {
+        const tx = await rpc.call<(RpcTx53 & { type: string; from: string }) | null>('eth_getTransactionByHash', [s.hash]);
+        if (!tx) { notes.push('tx not found on this node'); }
+        else {
+          if (tx.type?.toLowerCase() === '0x53') {
+            const id = await verifyRpcIdentity(tx);
+            identity = id.tier === 'VERIFIED' ? 'VERIFIED' : `UNOBSERVABLE (${id.reason ?? 'unknown'})`;
+          } else {
+            const r = await identity1559(tx as unknown as Record<string, unknown>);
+            identity = r.ok ? 'VERIFIED' : `UNOBSERVABLE (${r.note})`;
+          }
+          if (f && !sameAddr(tx.from, f.sender)) notes.push(`sender ${tx.from} differs from the frozen plan's ${f.sender}`);
+          if (tx.hash?.toLowerCase() !== s.hash!.toLowerCase()) notes.push('RPC hash differs from the ledger hash');
+        }
+        const row = rowByHash.get(s.hash!.toLowerCase());
+        if (row) observed = row.verdict; else notes.push('tx not classified by the engine (block unreadable or no sponsor involvement)');
+        const allowed = expected.split('|').map((x) => x.trim());
+        ok = row !== undefined && allowed.includes(observed) && identity.startsWith('VERIFIED') && notes.length === 0;
+        if (row) notes.push(`fee obligation ${row.feeObligationWei !== null ? groupWei(row.feeObligationWei) : 'n/a'} wei, reserved ${row.reservedWei !== null ? groupWei(row.reservedWei) : 'n/a'} wei, tier ${row.tier}`);
+      } catch (e) { notes.push(`read failed: ${(e as Error).message}`); }
+    } else if (s.state === 'not_included') {
+      const tx = await rpc.call<unknown>('eth_getTransactionByHash', [s.hash], { unpinned: true }).catch(() => null);
+      notes.push(tx ? 'the node now has this tx (it may have been included after the run: re-record)' : 'the node has no such tx');
+      ok = expected.includes('NOT_INCLUDED') && !tx;
+    } else {
+      notes.push(`RPC error recorded verbatim in the run: ${s.error ?? 'n/a'}`);
+      ok = expected.includes('REJECTED_BEFORE_INCLUSION');
+    }
+    rows.push({ id: s.id, hash: s.hash, expected, observed, ok, identity, explorer: s.hash ? `${EXPLORER}${s.hash}` : null, notes });
+  }
+  const bv = (audit?.blocks ?? []).map((b) => ({ block: b.block, verdict: b.verdict ?? 'n/a', basis: b.basis }));
+
+  const by = (id: string): VerifyRow | undefined => rows.find((r) => r.id === id) ?? rows.find((r) => r.id === `${id}'`);
+  const t0 = rows.find((r) => (r.id === 'T0' || r.id === "T0'") && r.observed === 'SPONSORED_OK' && r.ok);
+  const t1 = by('T1');
+  const t6 = by('T6');
+  const t2 = by('T2');
+  const t5 = by('T5');
+  const boundary = [t1, t6, t2, t5].filter((r): r is VerifyRow => !!r && r.ok);
+  const includedBoundary = boundary.filter((r) => r.observed !== 'NOT_INCLUDED' && r.observed !== 'REJECTED_BEFORE_INCLUSION');
+  const gates = [
+    { name: 'frozen plan.json matches the ledger sha256', ok: planShaOk, detail: ledger.planSha256 },
+    { name: 'Account B control tx: sponsored, included, status 1', ok: !!t0, detail: t0 ? `${t0.id} ${t0.hash}` : 'none' },
+    { name: '>= 2 boundary cases with confirmed receipts (T1, T6, or included T2/T5)', ok: includedBoundary.length >= 2, detail: includedBoundary.map((r) => `${r.id}=${r.observed}`).join(', ') || 'none' },
+    { name: 'every own block reconciles (MATCHED) or is explained', ok: bv.length > 0 && bv.every((b) => b.verdict === 'MATCHED' || b.verdict === 'PARTIAL_DEBIT'), detail: bv.map((b) => `${b.block}:${b.verdict}`).join(' ') || 'no blocks' },
+    { name: 'every recorded tx matches the frozen expectation', ok: rows.length > 0 && rows.every((r) => r.ok), detail: `${rows.filter((r) => r.ok).length}/${rows.length}` },
+    { name: 'no replay misses', ok: misses.length === 0, detail: misses.length ? `${misses.length} miss(es)` : '0' },
+  ];
+  return { rows, blockVerdicts: bv, gates, planShaOk, ok: gates.every((g) => g.ok), misses };
+}
+
+export function renderVerify(r: VerifyResult): string[] {
+  const o: string[] = [];
+  for (const x of r.rows) {
+    o.push(`${x.ok ? 'PASS' : 'FAIL'}  ${x.id.padEnd(3)} ${x.observed.padEnd(30)} expected ${x.expected}`);
+    o.push(`      ${x.hash ?? '(no hash)'}  identity ${x.identity}`);
+    if (x.explorer) o.push(`      ${x.explorer}`);
+    for (const n of x.notes) o.push(`      ${n}`);
+  }
+  o.push('');
+  for (const b of r.blockVerdicts) o.push(`block ${b.block}  ${b.verdict}  (${b.basis})`);
+  o.push('');
+  for (const g of r.gates) o.push(`${g.ok ? 'PASS' : 'FAIL'}  ${g.name}  [${g.detail}]`);
+  for (const m of r.misses) o.push(`MISS  ${m}`);
+  o.push(r.ok ? 'prove --verify: all gates PASS' : 'prove --verify: FAIL (see above)');
+  return o;
+}

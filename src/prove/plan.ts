@@ -30,6 +30,8 @@ export interface PlanRow {
   maxFeePerGas: bigint;
   /** gasLimit x maxFeePerGas, counted against the caps even for an expected decline */
   reserveWorstCaseWei: bigint;
+  /** the inner call (target, value, calldata) or, for T6, the willPay calldata sent to the sponsor */
+  call: { to: Hex; value: bigint; data: Hex };
   check: PaymentPreview | null;
   predictor: string;
   predictorOk: boolean;
@@ -54,7 +56,7 @@ export interface Preflight {
 export interface PlanResult { sponsor: Hex; reference: Hex; size: SizePlan; rows: PlanRow[]; caps: CapReport; preflight: Preflight; t6GasEstimate: bigint | null; populationFloor: bigint | null }
 
 export const runData = (n: bigint): Hex => `${SELECTORS.run}${n.toString(16).padStart(64, '0')}` as Hex;
-const callOk = async (rpc: Rpc, body: Record<string, unknown>, block: string): Promise<{ ok: boolean; err: string | null; out: string | null }> => {
+export const callOk = async (rpc: Rpc, body: Record<string, unknown>, block: string): Promise<{ ok: boolean; err: string | null; out: string | null }> => {
   try { return { ok: true, err: null, out: await rpc.call<string>('eth_call', [body, block]) }; }
   catch (e) { if (e instanceof RpcError) return { ok: false, err: e.message, out: null }; throw e; }
 };
@@ -100,7 +102,7 @@ export async function buildPlan(rpc: Rpc, env: PlanEnv, opts: { populationFloor?
       if (kind === 'ok') { predictor = approved && call.ok ? 'ok' : `unexpected: ${check?.decision ?? 'error'} / eth_call ${call.ok ? 'ok' : 'reverts'}`; ok = approved && call.ok; }
       else { predictor = approved && !call.ok ? 'would-revert' : `unexpected: ${check?.decision ?? 'error'} / eth_call ${call.ok ? 'succeeds' : 'reverts'}`; ok = approved && !call.ok; if (call.err) notes.push(`eth_call reverts, as predicted (node message: "${call.err.trim() || 'no reason string'}")`); }
     }
-    rows.push({ id, account, sender, label, kind: '0x53', expect, expectApproved: approve, gasLimit: c.gasLimit, maxFeePerGas: c.maxFeePerGas, reserveWorstCaseWei: c.gasLimit * c.maxFeePerGas, check, predictor, predictorOk: ok, notes });
+    rows.push({ id, account, sender, label, kind: '0x53', expect, expectApproved: approve, gasLimit: c.gasLimit, maxFeePerGas: c.maxFeePerGas, reserveWorstCaseWei: c.gasLimit * c.maxFeePerGas, call: { ...c.calls[0]! }, check, predictor, predictorOk: ok, notes });
   };
 
   await addSponsored('T0', 'B', 'B control: run(1) sized by `size`', ctx(env.B, nB, ourGas, ourFee, env.reference, t0Data), 'SPONSORED_OK', true, 'ok');
@@ -114,7 +116,7 @@ export async function buildPlan(rpc: Rpc, env: PlanEnv, opts: { populationFloor?
   const t6Ok = t6Call.ok && t6Call.out !== null && BigInt(t6Call.out) !== 0n;
   rows.push({
     id: 'T6', account: 'A', sender: env.A, label: 'A direct willPay (self-paid, type 0x2)', kind: '0x2', expect: 'RESERVED_WITHOUT_SPONSORED_TX', expectApproved: false,
-    gasLimit: t6Gas !== null ? (t6Gas * 110n + 99n) / 100n : 0n, maxFeePerGas: ourFee, reserveWorstCaseWei: t6Ctx.gasLimit * t6Ctx.maxFeePerGas, check: t6Check,
+    gasLimit: t6Gas !== null ? (t6Gas * 110n + 99n) / 100n : 0n, maxFeePerGas: ourFee, reserveWorstCaseWei: t6Ctx.gasLimit * t6Ctx.maxFeePerGas, call: { to: env.sponsor, value: 0n, data: encodeContextCall(SELECTORS.willPay, t6Ctx) }, check: t6Check,
     predictor: t6Ok ? 'direct-reserve' : `unexpected: eth_call willPay ${t6Call.ok ? 'returned false' : 'reverts'}`, predictorOk: t6Ok,
     notes: t6Gas === null ? ['eth_estimateGas for the willPay tx failed'] : [`the tx's own gas = estimate ${t6Gas} + 10%; A pays it itself`],
   });
@@ -135,7 +137,7 @@ export async function buildPlan(rpc: Rpc, env: PlanEnv, opts: { populationFloor?
   return { sponsor: env.sponsor, reference: env.reference, size, rows, caps, preflight, t6GasEstimate: t6Gas, populationFloor: floor };
 }
 
-async function accountState(rpc: Rpc, a: Hex, sponsor: Hex, block: string): Promise<{ granted: boolean | null; remaining: bigint | null; nonce: bigint; balance: bigint }> {
+export async function accountState(rpc: Rpc, a: Hex, sponsor: Hex, block: string): Promise<{ granted: boolean | null; remaining: bigint | null; nonce: bigint; balance: bigint }> {
   const granted = await boolAt(rpc, sponsor, `${SELECTORS.granted}${pad32(a)}` as Hex, block);
   const remaining = await uintAt(rpc, sponsor, `${SELECTORS.remainingBudgetWei}${pad32(a)}` as Hex, block);
   const nonce = big(await rpc.call<string>('eth_getTransactionCount', [a, block]));
