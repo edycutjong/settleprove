@@ -112,7 +112,6 @@ export function requestKey(method: string, params: unknown[]): string {
 }
 
 interface CacheLine {
-  key: string;
   method: string;
   params: unknown[];
   response: { result?: unknown; error?: { code: number; message: string; data?: unknown } };
@@ -155,7 +154,8 @@ export class Rpc {
           if (!line.trim()) return;
           try {
             const c = JSON.parse(line) as CacheLine;
-            this.cache.set(c.key, c);
+            // the key is derived from method + params, never stored: a stored 64-hex field trips secret scanners
+            this.cache.set(requestKey(c.method, c.params), c);
           } catch {
             // a crash mid-append can truncate only the LAST line; record mode skips it, replay refuses
             if (this.replay || i < lines.length - 2) throw new Error(`corrupt cache line ${i + 1} in ${this.cacheFile}`);
@@ -201,7 +201,7 @@ export class Rpc {
     const response = await this.live(method, params);
     const storable = response.error ? isDeterministicError(response.error) : !isTransientNull(method, response.result);
     if (cacheable && storable) {
-      const line: CacheLine = { key, method, params, response };
+      const line: CacheLine = { method, params, response };
       this.cache.set(key, line);
       appendFileSync(this.cacheFile!, JSON.stringify(line) + '\n');
     }
