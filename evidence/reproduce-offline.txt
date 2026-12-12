@@ -1,0 +1,7 @@
+IDENTICAL  audit pinned window 34,256,218 to 34,360,217
+IDENTICAL  audit later range 34,360,218 to 34,482,000
+IDENTICAL  audit over the 7 own blocks
+IDENTICAL  audit --tx over the 7 boundary hashes
+IDENTICAL  prove --verify evidence (all gates)
+IDENTICAL  probe-isolation previews (C spoof, gas cap) vs evidence/isolation-probes.json
+IDENTICAL  prove --proof body vs SUBMISSION_PROOF.md (stamp excluded)

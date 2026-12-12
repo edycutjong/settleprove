@@ -1,9 +1,21 @@
 
+> settleprove@0.1.0 pretest
+> npm run build
+
+
+> settleprove@0.1.0 build
+> tsc -p tsconfig.json
+
+
+> settleprove@0.1.0 test
+> vitest run
+
+
  RUN  v5.1.2 /Users/edycu/Hackathon/others/pharos-gasless-bounty-2026/settleprove/build
 
 
- Test Files  9 passed (9)
-      Tests  129 passed (129)
-   Start at  16:46:06
-   Duration  2.44s (tests 63%, import 33%, transform 4%, worker 1%)
+ Test Files  10 passed (10)
+      Tests  145 passed (145)
+   Start at  17:51:35
+   Duration  5.51s (tests 82%, import 16%, transform 1%)
 

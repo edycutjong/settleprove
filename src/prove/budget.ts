@@ -1,6 +1,6 @@
 /**
- * Quota caps of build-plan section 2, as constants and pure checks. The send path is not built in this phase; the
- * dry-run planner already reports a plan that breaks a cap (exit 1), and `checkCaps` is what a later send must pass.
+ * Quota caps for the boundary run, as constants and pure checks. The dry-run planner reports a plan that breaks a cap
+ * (exit 1), and `checkCaps` is what `send.ts` must pass before and during a broadcast.
  */
 export const CAPS = {
   /** type-0x53 sends T0-T5 */
