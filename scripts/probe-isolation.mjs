@@ -47,6 +47,9 @@ await probe('P2', 'C plain: sender C, no payerData (C has no budget on this spon
 await probe('P3', 'C claims B: sender C, payerData = abi.encode(address B)', ctx(C, nC, GAS_OK, runData(1n), 0n, asPayerData(B)), null);
 await probe('P4', 'A with value 1 (T2 shape)', ctx(A, nA, GAS_OK, runData(1n), 1n), 'NonZeroValue');
 await probe('P5', 'A ping() (T5 shape)', ctx(A, nA, GAS_OK, SELECTORS.ping), 'WrongSelector');
+// a target other than the one allowed contract (any other contract works: here the sponsor itself)
+const c6 = ctx(A, nA, GAS_OK); c6.calls = [{ to: sponsor, value: 0n, data: runData(1n) }];
+await probe('P6', 'A run(1) aimed at another contract (the sponsor address) instead of the allowed target', c6, 'WrongTarget');
 
 // gas limit over the cap: bisect the smallest limit the sponsor answers GasLimitTooHigh for
 let lo = GAS_OK; let hi = 10_000_000n;
@@ -57,10 +60,10 @@ const getterCap = BigInt(await rpc.call('eth_call', [{ to: sponsor, data: SELECT
 if (hiDec === 'GasLimitTooHigh') {
   while (hi - lo > 1n) { const mid = (lo + hi) / 2n; if ((await dec(mid)) === 'GasLimitTooHigh') hi = mid; else lo = mid; }
   cap = { sponsorGetterMaxGasLimitPerTx: getterCap.toString(), largestNotTooHigh: lo.toString(), smallestGasLimitTooHigh: hi.toString() };
-  await probe('P6', `A gas limit ${hi} (smallest the sponsor calls too high)`, ctx(A, nA, hi), 'GasLimitTooHigh');
-  await probe('P7', `A gas limit ${lo} (largest not too high)`, ctx(A, nA, lo), null);
+  await probe('P7', `A gas limit ${hi} (smallest the sponsor calls too high)`, ctx(A, nA, hi), 'GasLimitTooHigh');
+  await probe('P8', `A gas limit ${lo} (largest not too high)`, ctx(A, nA, lo), null);
 } else {
-  rows.push({ id: 'P6', what: 'A gas limit 10,000,000', decision: hiDec, note: 'the sponsor did not answer GasLimitTooHigh at 10,000,000: no cap observable by this probe (UNOBSERVABLE)' });
+  rows.push({ id: 'P7', what: 'A gas limit 10,000,000', decision: hiDec, note: 'the sponsor did not answer GasLimitTooHigh at 10,000,000: no cap observable by this probe (UNOBSERVABLE)' });
 }
 
 const out = { kind: 'read-only checkPayment previews (eth_call); no transaction signed or sent', block: Number(BigInt(block)), sponsor, target, accounts: { A, B, C }, cap, rows };

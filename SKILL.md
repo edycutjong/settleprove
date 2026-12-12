@@ -27,7 +27,7 @@ Environment (names only; the CLI reads the process environment, never a `.env` f
 | Preflight (grants, budgets, balances) and the dry-run boundary plan for my two accounts, nothing sent | `node dist/cli.js prove` (needs `PHAROS_ADDR_A`, `PHAROS_ADDR_B`) |
 | Do the committed boundary hashes still verify? | `npm run verify-boundaries` (live), or `node dist/cli.js prove --verify evidence --replay evidence/rpc-cache` (offline) |
 | Render the proof file | `node dist/cli.js prove --proof evidence --out SUBMISSION_PROOF.md` |
-| Would the sponsor accept a C-spoof (`payerData` naming A) or a gas limit over the cap? (read-only previews, no send) | `node scripts/probe-isolation.mjs` (`PHAROS_ADDR_A/B/C`); coverage table: `docs/BOUNDARY-COVERAGE.md` |
+| Would the sponsor accept a C-spoof (`payerData` naming A) or a gas limit over the cap? (read-only previews, no send) | `node scripts/probe-isolation.mjs` (after `npm run build`; `PHAROS_ADDR_A/B/C`); coverage table: `docs/BOUNDARY-COVERAGE.md` |
 
 `--ci` prints JSONL (one record per tx or block, the summary last, wei as decimal strings). `--cache-dir D` records every block-pinned request; `--replay D` answers only from that cache and exits 2 with the missing items on any miss (it never goes live). `--rpc URL` overrides `PHAROS_RPC_URL` (not with `--replay`); `--registry`, `--concurrency` and `--jsonl FILE` are on `audit`.
 

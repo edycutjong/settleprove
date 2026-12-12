@@ -88,6 +88,18 @@
     },
     {
       "id": "P6",
+      "what": "A run(1) aimed at another contract (the sponsor address) instead of the allowed target",
+      "sender": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+      "gasLimit": "37693",
+      "payerData": "0x",
+      "decision": "WrongTarget",
+      "reserveWei": "0",
+      "availableWei": "19293458000000000",
+      "expected": "WrongTarget",
+      "as_expected": true
+    },
+    {
+      "id": "P7",
       "what": "A gas limit 300001 (smallest the sponsor calls too high)",
       "sender": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
       "gasLimit": "300001",
@@ -99,7 +111,7 @@
       "as_expected": true
     },
     {
-      "id": "P7",
+      "id": "P8",
       "what": "A gas limit 300000 (largest not too high)",
       "sender": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
       "gasLimit": "300000",
