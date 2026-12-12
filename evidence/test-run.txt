@@ -3,5 +3,5 @@
 
 
  Test Files  3 passed (3)
-      Tests  45 passed (45)
+      Tests  59 passed (59)
 

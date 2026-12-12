@@ -1,6 +1,6 @@
 import { call, hex, pad32 } from './rpc.mjs';
 import { execSync } from 'node:child_process';
-const CS='0xfa219F1493D5ee63cEbC266327E40F0A299D431B', APP='0x8C8bd92385A2945B1C9Dc3e6E33b4b24E09c0983', B='0x3C7f88Bd88b7b0e52AdcCa7AA15c62bBD23c9910';
+const CS='0xfa219F1493D5ee63cEbC266327E40F0A299D431B', APP='0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983', B='0x3C7f88Bd88b7b0e52AdcCa7AA15c62bBD23c9910';
 const sig='checkPayment((uint256,address,uint64,uint64,uint256,uint256,(address,uint256,bytes)[],bytes))';
 const cd=(gas,fee,to=APP,val=0,sel='a444f5e9')=>execSync(`cast calldata "${sig}" "(688689,${B},1,${gas},${fee},0,[(${to},${val},0x${sel}${'0'.repeat(63)}1)],0x)"`).toString().trim();
 const names=['Approved','Paused','WrongChain','SenderMismatch','NotSingleCall','WrongTarget','NonZeroValue','WrongSelector','GasLimitTooHigh','InsufficientBudget'];

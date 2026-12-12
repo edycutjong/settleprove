@@ -1,0 +1,10 @@
+import { call, hex, pad32 } from './rpc.mjs';
+const REG='0x6971878d08a820dcd2ac83a879752788ade4f6c5', TS='0x78e4F60a08118F57b63f063bAC296cC38a4adA66';
+const r1=await call('eth_call',[{to:REG,data:'0x59355736'+pad32(TS)},hex(33000000)],'K2-depth');
+const r2=await call('eth_getCode',[REG,hex(33000000)],'K2-depth');
+const r3=await call('eth_call',[{to:REG,data:'0x59355736'+pad32(TS)},hex(1)],'K2-depth');
+console.log('TargetedSponsor lockedBalanceOf@33,000,000:',r1.result?BigInt(r1.result).toString():r1.error);
+console.log('registry code bytes @33,000,000:',(r2.result.length-2)/2);
+console.log('same read @block 1:',r3.result??r3.error);
+const hd=await call('eth_blockNumber',[],'head-final');console.log('head',parseInt(hd.result,16));
+const cv=await call('web3_clientVersion',[],'clientVersion');console.log(cv.result);

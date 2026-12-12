@@ -1,16 +1,16 @@
 {
   "schema": "settleprove/kill-tests/1",
-  "generatedBy": "Day-0 read-only public-RPC measurements; no transaction was sent and no private key was read. Raw JSON-RPC request/response pairs for every number below are in evidence/kill-tests-raw.jsonl (tags K0, K1a, spot, k4-logs, k4-tx, K2, K4abi, K5, K5b, K5-with-payer, K5-without-payer, K8, prio); the scratch scripts that made them are in scripts/kill-tests/.",
+  "generatedBy": "Day-0 read-only public-RPC measurements; no transaction was sent and no private key was read. Raw JSON-RPC request/response pairs for every number below are in evidence/kill-tests-raw.jsonl (tags K0, K1a, spot, logs, findrev, k4-logs, k4-tx, K2, K2-depth, K4abi, K5, K5b, K5-with-payer, K5-without-payer, K8, prio; untagged lines are head reads and the client version); the scratch scripts that made them are in scripts/kill-tests/.",
   "date": "2026-12-12",
   "rpc": "https://atlantic.dplabs-internal.com",
   "web3_clientVersion": "portal/1.0.0",
   "sponsorUnderTest": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B (ChallengeSponsor)",
   "registry": "0x6971878d08a820dcd2ac83a879752788ade4f6c5",
-  "referenceApp": "0x8C8bd92385A2945B1C9Dc3e6E33b4b24E09c0983",
+  "referenceApp": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
   "summary": {
     "K0": "PASS",
     "K1a": "PASS",
-    "K1b": "PASS (fresh-head block 36 blocks behind head)",
+    "K1b": "PASS (a fresh block, read within about a minute of production)",
     "K2": "PASS",
     "K3": "PASS (6 spot blocks; the full range is the audit command's job)",
     "K4": "PASS",
@@ -69,7 +69,7 @@
   "K1b": {
     "criterion": "near the CURRENT head, a block whose only sponsor-naming txs are approved and has no vault-write candidate: chargedWei == owed to the wei",
     "freshHeadBlock": {
-      "label": "fresh head block (head was 34,480,190 when read: 36 blocks behind)",
+      "label": "fresh block (the head read just before it, an untagged line in evidence/kill-tests-raw.jsonl, was 34,480,190: 36 blocks behind)",
       "block": 34480154,
       "txs": [
         {
@@ -106,7 +106,7 @@
       "chargedEqualsOwed": true
     },
     "earlierBlockWithNoNewerActivity": {
-      "label": "latest activity before the fresh block (the sponsor was idle for 22,838 blocks before 34,480,154)",
+      "label": "latest earlier activity found: the 1,000-block log windows scanned between 34,455,053 and 34,478,052 and 34,479,191..34,480,190 contain no other QuotaReserved event (34,478,053..34,479,190 was not scanned)",
       "block": 34455214,
       "txs": [
         {
@@ -142,7 +142,7 @@
       ],
       "chargedEqualsOwed": true
     },
-    "note": "The fresh block is another builder's approved success (reserved 41,120 gwei vs owed 34,266 gwei = 1.2x: a tightly sized tx), not one of ours. A control transaction of ours in the boundary run adds a fresh-head block of our own.",
+    "note": "The fresh block is an approved success from an account that is not A, B or C (reserved 41,120 gwei vs owed 34,266 gwei = 1.2x: a tightly sized tx). K1b and the K3 spot blocks 34,455,214 and 34,480,154 are the same two blocks, not additional measurements.",
     "verdict": "PASS"
   },
   "K2": {
@@ -165,7 +165,7 @@
       "lockedBalanceOf(CS)@head": "0x00000000000000000000000000000000000000000000001639d142276cbc6a00",
       "paused()": "0x0000000000000000000000000000000000000000000000000000000000000000"
     },
-    "finding": "The window start 34,256,218 predates the vault funding: lockedBalanceOf is 0 there. The first QuotaReserved event is block 34,256,292 (block 34,256,291 already shows the funded vault (410,000,000,000,000,000,000 wei = 410 PROS) and the budget of the first sender, 1e16 wei). Both reads succeed at 34,256,291 and 34,256,292 and at head; historical state is readable back to at least block 33,000,000 (returns 0 without a pruning error). Depth is therefore not a limit for the pinned window.",
+    "finding": "The window start 34,256,218 predates the vault funding: lockedBalanceOf is 0 there. The first QuotaReserved event is block 34,256,292 (block 34,256,291 already shows the funded vault (410,000,000,000,000,000,000 wei = 410 PROS) and the budget of the first sender, 1e16 wei). Both reads succeed at 34,256,291 and 34,256,292 and at the head. Registry state is readable at block 33,000,000 (lockedBalanceOf of the TargetedSponsor returns 999,999,963,950,000,000,000 wei there and the 268-byte registry proxy code is present; the same read at block 1 returns 0x; tag K2-depth in the raw file). A zero return for ChallengeSponsor alone would not show depth, because it did not exist yet. Depth was not a limit on 2026-12-12 for the pinned window (retention can change).",
     "verdict": "PASS"
   },
   "K3": {
@@ -405,9 +405,9 @@
     "directWillPayType2": 3,
     "activityBlocks": 85,
     "distinctSenders": 60,
-    "sumReservedWei": "59170922000000000",
+    "sumReservedWei_all86Events": "59170922000000000",
     "minIncludedMaxFeePerGasWei": "1000000000",
-    "maxFeeDistribution": {
+    "maxFeeDistribution_of83Type0x53": {
       "1 gwei": 8,
       "2 gwei": 12,
       "2.2 gwei": 9,
@@ -432,7 +432,7 @@
       "withPayerCeiling300000": "0xae14 = 44,564 -> x1.20 = 53,477 = the gasLimit of 0x62cbe53c",
       "withoutPayer": "0x715e = 29,022"
     },
-    "finding": "The node honours the payer field (authorization gas 12,753). The smallest succeeding gas with payer equals the gasUsed of the real receipts (34,266), so a with-payer eth_call bisection is a faithful floor.",
+    "finding": "The node honours the payer field: the payer path adds 12,753 gas (the sponsor's willPay execution plus payer handling) over the same call without a payer. The smallest succeeding gas with payer equals the gasUsed of the real receipts (34,266), so a with-payer eth_call bisection is a faithful floor.",
     "verdict": "PASS"
   },
   "K6": {
@@ -441,7 +441,7 @@
     "realAtlanticTxs": "7 fixtures: hash reproduced from the RPC field values, sender recovered == from (test/codec53.test.ts)",
     "independentCrossCheck": "cast to-rlp + cast keccak (no shared code) reproduces all of them: scripts/cast-crosscheck.mjs -> [true,true,true,true,true,true,true]",
     "payerDataOnContractPayerPath": "0x (empty) on all fixtures, incl. payers TargetedSponsor and one third-party contract",
-    "nonzeroPriorityFee": "none observed: max_priority_fee_per_gas is 0 on all 83 window txs and on a 40-tx sample of later txs; the EIP vector (priority fee 1) covers the non-zero encoding",
+    "nonzeroPriorityFee": "none observed: max_priority_fee_per_gas is 0 on all 83 window txs and on a 40-tx sample of other 0x53 txs (blocks 34,261,694-34,480,154, not among the 83; tag prio in the raw file); the EIP vector (priority fee 1) covers the non-zero encoding",
     "vitest": "offline, see evidence/test-run.txt for the real vitest output (EIP vector + real-tx anchors are in test/codec53.test.ts)",
     "verdict": "PASS"
   },
@@ -449,7 +449,7 @@
     "criterion": "no new kit commit adding range reconciliation",
     "kitHead": "9e5d8d65 (2026-12-09T14:32:49Z, merge of PR #2 feat/challenge-sponsor)",
     "commitsAfterThatHead": 0,
-    "telegramDelta": "3 messages since the 11 Dec read (a prize-wallet question and replies); nothing on reconciliation, sizing or a rival tool",
+    "communityChannelDelta": "owner-reported, not independently verifiable: nothing on reconciliation, sizing or a rival tool in the organizers' public channel since the previous read",
     "verdict": "PASS"
   },
   "K8": {
@@ -488,7 +488,7 @@
         "shape": "gasUsed x effectiveGasPrice (value not debited)"
       }
     ],
-    "finding": "Both the declined 0x53 (value=1 attempt, status 0, no QuotaReserved, included in a block and charged to the sender) and the direct willPay are charged gasUsed x effectiveGasPrice to the sender, not gasLimit x price; the declined tx's value was not debited. The bundled gas-model page's \"charged by gas_limit at inclusion time\" is therefore not what a sender's balance shows afterwards.",
+    "finding": "Both the declined 0x53 (value=1 attempt, status 0, no QuotaReserved, included in a block and charged to the sender) and the direct willPay are charged gasUsed x effectiveGasPrice to the sender, not gasLimit x price; the declined tx's value was not debited. The Pharos docs Gas Model page (docs.pharos.xyz) says \"Charged by gas_limit at inclusion time\"; these two senders' balances show gasUsed x effectiveGasPrice instead (n=2: one decline and one direct willPay).",
     "verdict": "PASS (labels only)"
   },
   "abiFacts": {
@@ -544,14 +544,14 @@
       "ping": "0x5c36b186"
     },
     "kitDefaultSizing": "READ from the kit source at 9e5d8d65 (lib/gas_sizer.mjs + config.atlantic.json): maxFeePerGas = max(defaultMaxFeeGwei \"1\" gwei, max(eth_gasPrice, baseFee + tip)); with eth_gasPrice = 10 gwei live this is 10 gwei, so the effective default is 10 gwei and the config's \"1\" is only the floor. gasLimit = ceil(eth_estimateGas x 12000 bps) (+20%) where the estimate is taken with payer and the sponsor's gas cap as ceiling (44,564 -> 53,477), or fallbackGasLimit 150,000 when the estimate fails. Reservation = gasLimit x maxFeePerGas = 534,770 gwei on the estimate path, 1,500,000 gwei on the fallback path; both are the two most common values in the window.",
-    "sponsorPerTxGasCap": "maxGasLimitPerTx() = 300,000 read live (the over-cap decline probe depends on it)",
+    "sponsorPerTxGasCap": "maxGasLimitPerTx() = 300,000 read live; checkPayment with gas 300,001 returns GasLimitTooHigh",
     "explorer": {
       "pharosscanTxPage": "HTTP 200 for https://atlantic.pharosscan.xyz/tx/0x62cbe53c... (a single-page app: 200 does not by itself prove the tx exists; the RPC reads above do)",
       "socialscanApi": "https://api.socialscan.io/pharos-atlantic-testnet/v1/explorer/address/<addr>/transactions?size=100&page=N is keyless and returns transaction_type 83 rows incl. receipt_status and receipt_gas_used"
     }
   },
   "populationNotes": {
-    "declinesAreIncluded": "status-0 0x53 txs naming the sponsor with NO QuotaReserved exist on chain and are charged to the sender (e.g. 0xfa9ebef3..., gasUsed 27,399): the \"rejected, no receipt\" model is wrong on v0.19; see K8.",
-    "otherPayers": "0x53 txs on this chain also name TargetedSponsor, FaucetSponsor and at least one third-party contract payer (0xc08c...): audit must filter by payer."
+    "declinesAreIncluded": "A sponsor decline can be INCLUDED with status 0x0, carry no QuotaReserved and be charged to the sender: 0xfa9ebef3cb307a584093cf52a495eae2c3529802c36a6a22b093f19a3caf6c8f (n=1 in the committed evidence, gasUsed 27,399); see K8.",
+    "otherPayers": "In the 40-tx sample (tag prio) 0x53 txs also name TargetedSponsor 0x78e4F60a08118F57b63f063bAC296cC38a4adA66, FaucetSponsor 0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356 (the kit config's \"faucetSponsor\") and a contract (eth_getCode non-empty) at 0xc08cd32e08c003510b6d26b94b636ca38dbd6ce4 that is not named in the kit config: an audit must filter by payer."
   }
 }
