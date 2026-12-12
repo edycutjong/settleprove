@@ -413,7 +413,8 @@
       "2.2 gwei": 9,
       "10 gwei": 54
     },
-    "txsAtOrBelow2_2gwei": 29,
+    "sponsoredType0x53TxsAtOrBelow2_2gwei": 29,
+    "directWillPayTxsAtOrBelow2_2gwei": 2,
     "allMaxPriorityFeesZero": true,
     "perTxTable": "evidence/k4-window-txs.json",
     "verdict": "PASS"
