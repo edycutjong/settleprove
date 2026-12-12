@@ -1,0 +1,33 @@
+block    tx         verdict                       fee obligation (wei)      reserved (wei) resv/obl  (tier shown only if not VERIFIED)
+34483699 0xa4075c6a SPONSORED_OK                    34_266_000_000_000  75_386_000_000_000    2.2x
+block 34483699  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34483704 0x3e3c7401 APPROVED_TARGET_REVERTED        34_233_000_000_000  75_386_000_000_000    2.2x
+    sender 0xcde676: the call reverted (receipt status 0) but the sponsor had approved it:
+    75_386_000_000_000 wei reserved, vault still owes 34_233_000_000_000 wei
+block 34483704  vault charged 34_233_000_000_000  owed 34_233_000_000_000  MATCHED
+34483709 0x24f7c818 RESERVED_WITHOUT_SPONSORED_TX                    -  21_000_000_000_000       -
+    sender 0xcde676: direct willPay call reserved 21_000_000_000_000 wei of budget; no sponsored tx,
+    so nothing settles from the vault
+block 34483709  vault charged 0  owed 0  MATCHED  (owed = 0)
+34483714 0xfbb7e9aa DECLINED_SENDER_PAID                             -                   -       -
+    sender 0xcde676 paid 27_399_000_000_000 wei (gasUsed x 1_000_000_000 wei): included with status
+    0, no QuotaReserved from the sponsor; the vault book excludes it
+block 34483714  vault charged 0  owed 0  MATCHED  (owed = 0)
+34483719 0x19c0abc7 DECLINED_SENDER_PAID                             -                   -       -
+    sender 0xcde676 paid 27_983_000_000_000 wei (gasUsed x 1_000_000_000 wei): included with status
+    0, no QuotaReserved from the sponsor; the vault book excludes it
+block 34483719  vault charged 0  owed 0  MATCHED  (owed = 0)
+34483724 0x1dd67d81 SPONSORED_OK                    34_266_000_000_000 534_770_000_000_000   15.6x
+block 34483724  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+34483730 0xcb7d98f3 SPONSORED_OK                    34_266_000_000_000  75_386_000_000_000    2.2x
+block 34483730  vault charged 34_266_000_000_000  owed 34_266_000_000_000  MATCHED
+
+vault book    4/4 blocks with sponsored fees MATCHED  charged 137_031_000_000_000 vs owed 137_031_000_000_000 wei  0 wei unexplained (no registry write seen in block txs or logs; traces are off)
+budget book   reserved by sponsored txs 760_928_000_000_000  vs  their fee obligations 137_031_000_000_000 wei  ->  5.6x  |  direct willPay reservations 1 (21_000_000_000_000 wei, settle nothing)
+outcomes      3 SPONSORED_OK  1 APPROVED_TARGET_REVERTED  2 DECLINED_SENDER_PAID (2 VERIFIED / 0 INFERRED)  1 RESERVED_WITHOUT_SPONSORED_TX  0 UNRESOLVED   (declines and direct willPay are documented by the brief/kit)
+other blocks  0 PARTIAL_DEBIT (charged < owed by the EIP short-vault rule)  |  0 NOT_RECONCILABLE (same-block vault write)  |  3 owed = 0 blocks (no sponsored fee: direct willPay and/or declines only)
+discrepancies 0 UNEXPLAINED blocks  0 budget-book rows  1 doc-vs-chain rows (EIP text vs node behaviour)
+coverage      7 blocks scanned, 7 with sponsor activity; declines outside activity blocks not scanned (name their blocks with --blocks N,M); tiers (per tx row): 7 VERIFIED 0 INFERRED 0 UNOBSERVABLE
+next          size the call that over-reserved most (row 0x1dd67d81: reserved 534_770_000_000_000 wei vs obligation 34_266_000_000_000 wei):
+              node dist/cli.js size --sponsor 0xfa219F1493D5ee63cEbC266327E40F0A299D431B --sender 0xcde6760ad0b4ff52bcf626a35299c6808d935e57 \
+                --target 0x8c8bd92385a2945b1c9dc3e6e33b4b24e09c0983 --data 0xa444f5e90000000000000000000000000000000000000000000000000000000000000001

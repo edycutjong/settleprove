@@ -1,0 +1,29 @@
+{
+  "label": "p1a-baseline (read-only, before any send; the P1c run takes its own pre.json)",
+  "sponsor": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+  "block": 34480678,
+  "accounts": {
+    "A": {
+      "address": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+      "granted": true,
+      "remainingBudgetWei": "20000000000000000",
+      "balanceWei": "19979000000000000",
+      "nonce": 1
+    },
+    "B": {
+      "address": "0x3C7f88Bd88b7b0e52AdcCa7AA15c62bBD23c9910",
+      "granted": true,
+      "remainingBudgetWei": "10000000000000000",
+      "balanceWei": "19979000000000000",
+      "nonce": 1
+    },
+    "C": {
+      "address": "0xEa4B2A720FF2DDD0D1de042C0f8BA9c353f49471",
+      "granted": false,
+      "remainingBudgetWei": "0",
+      "balanceWei": "19979000000000000",
+      "nonce": 1
+    }
+  },
+  "lockedBalanceOfSponsorWei": "409994553489000000000"
+}

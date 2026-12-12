@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "planSha256": "f81a58f089abb301795fb77b95fa7e7626361b2bb78f03a81d5a307699081f64",
+  "sponsor": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+  "accounts": {
+    "A": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+    "B": "0x3C7f88Bd88b7b0e52AdcCa7AA15c62bBD23c9910"
+  },
+  "runDir": "runs/2026-12-12T09-40-26-341Z",
+  "sends": [
+    {
+      "id": "T0",
+      "account": "B",
+      "nonce": 1,
+      "hash": "0xa4075c6a1f2d0089d44d5c71cbe90d308795e9d721eab625da415cdb76341185",
+      "state": "included",
+      "gasLimit": "37693",
+      "maxFeePerGas": "2000000000",
+      "worstCaseWei": "75386000000000",
+      "attempt": 1,
+      "blockNumber": 34483699,
+      "status": 1,
+      "observed": "SPONSORED_OK"
+    },
+    {
+      "id": "T1",
+      "account": "A",
+      "nonce": 1,
+      "hash": "0x3e3c74016c1b27f8f444fdf3b98b69f4ce605717f7c532dff300ae3a4d862a12",
+      "state": "included",
+      "gasLimit": "37693",
+      "maxFeePerGas": "2000000000",
+      "worstCaseWei": "75386000000000",
+      "attempt": 1,
+      "blockNumber": 34483704,
+      "status": 0,
+      "observed": "APPROVED_TARGET_REVERTED"
+    },
+    {
+      "id": "T6",
+      "account": "A",
+      "nonce": 2,
+      "hash": "0x24f7c818e914c5fe8efd3e4c9725135249b97e6e09be322a88bbab81e6038833",
+      "state": "included",
+      "gasLimit": "52489",
+      "maxFeePerGas": "2000000000",
+      "worstCaseWei": "104978000000000",
+      "attempt": 1,
+      "blockNumber": 34483709,
+      "status": 1,
+      "observed": "RESERVED_WITHOUT_SPONSORED_TX"
+    },
+    {
+      "id": "T2",
+      "account": "A",
+      "nonce": 3,
+      "hash": "0xfbb7e9aa58226cbf9f88b49318d0a1adb8876a0c5b1377754ef70a8278bdf5a9",
+      "state": "included",
+      "gasLimit": "37693",
+      "maxFeePerGas": "2000000000",
+      "worstCaseWei": "75386000000000",
+      "attempt": 1,
+      "blockNumber": 34483714,
+      "status": 0,
+      "observed": "DECLINED_SENDER_PAID"
+    },
+    {
+      "id": "T5",
+      "account": "A",
+      "nonce": 4,
+      "hash": "0x19c0abc7d03257ac7c2beed92022cf3b02b657969b896a125edb7d7ef04a123e",
+      "state": "included",
+      "gasLimit": "37693",
+      "maxFeePerGas": "2000000000",
+      "worstCaseWei": "75386000000000",
+      "attempt": 1,
+      "blockNumber": 34483719,
+      "status": 0,
+      "observed": "DECLINED_SENDER_PAID"
+    },
+    {
+      "id": "T3",
+      "account": "A",
+      "nonce": 5,
+      "hash": "0x1dd67d816308961aca3fdcdf2b371b6a2c86f2d081bbb5c5013aad1751a5c417",
+      "state": "included",
+      "gasLimit": "53477",
+      "maxFeePerGas": "10000000000",
+      "worstCaseWei": "534770000000000",
+      "attempt": 1,
+      "blockNumber": 34483724,
+      "status": 1,
+      "observed": "SPONSORED_OK"
+    },
+    {
+      "id": "T4",
+      "account": "A",
+      "nonce": 6,
+      "hash": "0xcb7d98f3657dac3b35e24c697c41bd42bdde3043b9e89fcee62fcab346012f65",
+      "state": "included",
+      "gasLimit": "37693",
+      "maxFeePerGas": "2000000000",
+      "worstCaseWei": "75386000000000",
+      "attempt": 1,
+      "blockNumber": 34483730,
+      "status": 1,
+      "observed": "SPONSORED_OK"
+    }
+  ]
+}

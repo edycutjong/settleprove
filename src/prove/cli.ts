@@ -56,7 +56,7 @@ export async function cmdProve(argv: string[]): Promise<number> {
     args: argv,
     options: {
       sponsor: { type: 'string' }, rpc: { type: 'string' }, ci: { type: 'boolean' }, population: { type: 'string' }, 'plan-out': { type: 'string' },
-      broadcast: { type: 'boolean' }, 'no-send': { type: 'boolean' }, verify: { type: 'string' }, proof: { type: 'string' }, replay: { type: 'string' }, force: { type: 'boolean' }, 'runs-dir': { type: 'string' },
+      broadcast: { type: 'boolean' }, 'no-send': { type: 'boolean' }, verify: { type: 'string' }, proof: { type: 'string' }, replay: { type: 'string' }, 'cache-dir': { type: 'string' }, force: { type: 'boolean' }, 'runs-dir': { type: 'string' },
     },
     strict: true,
   });
@@ -64,7 +64,7 @@ export async function cmdProve(argv: string[]): Promise<number> {
   if (v.broadcast && v['no-send']) throw new Usage('--broadcast and --no-send are mutually exclusive');
   if (v.verify !== undefined) {
     if (v.broadcast || v['no-send']) throw new Usage('--verify is read-only and takes no send flag');
-    const vr = new Rpc({ url: v.rpc ?? process.env.PHAROS_RPC_URL, cacheDir: v.replay, replay: v.replay !== undefined });
+    const vr = new Rpc({ url: v.rpc ?? process.env.PHAROS_RPC_URL, cacheDir: v.replay ?? v['cache-dir'], replay: v.replay !== undefined });
     const res = await runVerify(v.verify, vr);
     process.stderr.write(`settleprove prove --verify  ${v.replay ? `REPLAY (${v.replay})` : `LIVE rpc ${rpcLabel(v.rpc ?? process.env.PHAROS_RPC_URL)}`}  live ${vr.stats.liveRequests} requests, cache hits ${vr.stats.cacheHits}\n`);
     if (v.ci) process.stdout.write(JSON.stringify({ kind: 'verify', ...res }, jsonReplacer) + '\n');

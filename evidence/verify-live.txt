@@ -1,0 +1,44 @@
+PASS  T0  SPONSORED_OK                   expected SPONSORED_OK
+      0xa4075c6a1f2d0089d44d5c71cbe90d308795e9d721eab625da415cdb76341185  identity VERIFIED
+      https://atlantic.pharosscan.xyz/tx/0xa4075c6a1f2d0089d44d5c71cbe90d308795e9d721eab625da415cdb76341185
+      fee obligation 34_266_000_000_000 wei, reserved 75_386_000_000_000 wei, tier VERIFIED
+PASS  T1  APPROVED_TARGET_REVERTED       expected APPROVED_TARGET_REVERTED
+      0x3e3c74016c1b27f8f444fdf3b98b69f4ce605717f7c532dff300ae3a4d862a12  identity VERIFIED
+      https://atlantic.pharosscan.xyz/tx/0x3e3c74016c1b27f8f444fdf3b98b69f4ce605717f7c532dff300ae3a4d862a12
+      fee obligation 34_233_000_000_000 wei, reserved 75_386_000_000_000 wei, tier VERIFIED
+PASS  T6  RESERVED_WITHOUT_SPONSORED_TX  expected RESERVED_WITHOUT_SPONSORED_TX
+      0x24f7c818e914c5fe8efd3e4c9725135249b97e6e09be322a88bbab81e6038833  identity VERIFIED
+      https://atlantic.pharosscan.xyz/tx/0x24f7c818e914c5fe8efd3e4c9725135249b97e6e09be322a88bbab81e6038833
+      fee obligation n/a wei, reserved 21_000_000_000_000 wei, tier VERIFIED
+PASS  T2  DECLINED_SENDER_PAID           expected DECLINED_SENDER_PAID | REJECTED_BEFORE_INCLUSION | NOT_INCLUDED
+      0xfbb7e9aa58226cbf9f88b49318d0a1adb8876a0c5b1377754ef70a8278bdf5a9  identity VERIFIED
+      https://atlantic.pharosscan.xyz/tx/0xfbb7e9aa58226cbf9f88b49318d0a1adb8876a0c5b1377754ef70a8278bdf5a9
+      fee obligation n/a wei, reserved n/a wei, tier VERIFIED
+PASS  T5  DECLINED_SENDER_PAID           expected DECLINED_SENDER_PAID | REJECTED_BEFORE_INCLUSION | NOT_INCLUDED
+      0x19c0abc7d03257ac7c2beed92022cf3b02b657969b896a125edb7d7ef04a123e  identity VERIFIED
+      https://atlantic.pharosscan.xyz/tx/0x19c0abc7d03257ac7c2beed92022cf3b02b657969b896a125edb7d7ef04a123e
+      fee obligation n/a wei, reserved n/a wei, tier VERIFIED
+PASS  T3  SPONSORED_OK                   expected SPONSORED_OK
+      0x1dd67d816308961aca3fdcdf2b371b6a2c86f2d081bbb5c5013aad1751a5c417  identity VERIFIED
+      https://atlantic.pharosscan.xyz/tx/0x1dd67d816308961aca3fdcdf2b371b6a2c86f2d081bbb5c5013aad1751a5c417
+      fee obligation 34_266_000_000_000 wei, reserved 534_770_000_000_000 wei, tier VERIFIED
+PASS  T4  SPONSORED_OK                   expected SPONSORED_OK
+      0xcb7d98f3657dac3b35e24c697c41bd42bdde3043b9e89fcee62fcab346012f65  identity VERIFIED
+      https://atlantic.pharosscan.xyz/tx/0xcb7d98f3657dac3b35e24c697c41bd42bdde3043b9e89fcee62fcab346012f65
+      fee obligation 34_266_000_000_000 wei, reserved 75_386_000_000_000 wei, tier VERIFIED
+
+block 34483699  MATCHED  (SETTLEMENT_RECONCILED)
+block 34483704  MATCHED  (SETTLEMENT_RECONCILED)
+block 34483709  MATCHED  (SETTLEMENT_RECONCILED)
+block 34483714  MATCHED  (SETTLEMENT_RECONCILED)
+block 34483719  MATCHED  (SETTLEMENT_RECONCILED)
+block 34483724  MATCHED  (SETTLEMENT_RECONCILED)
+block 34483730  MATCHED  (SETTLEMENT_RECONCILED)
+
+PASS  frozen plan.json matches the ledger sha256  [f81a58f089abb301795fb77b95fa7e7626361b2bb78f03a81d5a307699081f64]
+PASS  Account B control tx: sponsored, included, status 1  [T0 0xa4075c6a1f2d0089d44d5c71cbe90d308795e9d721eab625da415cdb76341185]
+PASS  >= 2 boundary cases with confirmed receipts (T1, T6, or included T2/T5)  [T1=APPROVED_TARGET_REVERTED, T6=RESERVED_WITHOUT_SPONSORED_TX, T2=DECLINED_SENDER_PAID, T5=DECLINED_SENDER_PAID]
+PASS  every own block reconciles (MATCHED) or is explained  [34483699:MATCHED 34483704:MATCHED 34483709:MATCHED 34483714:MATCHED 34483719:MATCHED 34483724:MATCHED 34483730:MATCHED]
+PASS  every recorded tx matches the frozen expectation  [7/7]
+PASS  no replay misses  [0]
+prove --verify: all gates PASS

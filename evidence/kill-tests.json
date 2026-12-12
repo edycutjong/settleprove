@@ -553,5 +553,21 @@
   "populationNotes": {
     "declinesAreIncluded": "A sponsor decline can be INCLUDED with status 0x0, carry no QuotaReserved and be charged to the sender: 0xfa9ebef3cb307a584093cf52a495eae2c3529802c36a6a22b093f19a3caf6c8f (n=1 in the committed evidence, gasUsed 27,399); see K8.",
     "otherPayers": "In the 40-tx sample (tag prio) 0x53 txs also name TargetedSponsor 0x78e4F60a08118F57b63f063bAC296cC38a4adA66, FaucetSponsor 0x0873E89858D3B08da1B7Bd63a8846a12FfdB1356 (the kit config's \"faucetSponsor\") and a contract (eth_getCode non-empty) at 0xc08cd32e08c003510b6d26b94b636ca38dbd6ce4 that is not named in the kit config: an audit must filter by payer."
+  },
+  "K1b_P1c_retest": {
+    "result": "PASS",
+    "date": "2026-12-12",
+    "block": 34483699,
+    "criterion": "own T0 block: only sponsor-naming tx is approved (carries QuotaReserved), no vault-write candidate; vault charged == owed to the wei",
+    "evidence": {
+      "txCountInBlock": 1,
+      "tx": "0xa4075c6a1f2d0089d44d5c71cbe90d308795e9d721eab625da415cdb76341185",
+      "chargedWei": "34266000000000",
+      "owedWei": "34266000000000",
+      "verdict": "MATCHED",
+      "basis": "SETTLEMENT_RECONCILED"
+    },
+    "reproduce": "node dist/cli.js audit --blocks 34483699 --replay evidence/rpc-cache",
+    "note": "All 7 own blocks hold exactly one tx each and all 7 are MATCHED (evidence/audit-own.txt); the K1b INCONCLUSIVE from P1a is resolved PASS."
   }
 }

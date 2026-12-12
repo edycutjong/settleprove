@@ -1,0 +1,287 @@
+{
+  "kind": "plan",
+  "frozenAt": "2026-12-12T09:40:31.139Z",
+  "sponsor": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+  "reference": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+  "size": {
+    "block": 34483661,
+    "baseFeeWei": "1000000000",
+    "gasPriceWei": "10000000000",
+    "maxGasPriceWei": "20000000000",
+    "maxGasLimitPerTx": "300000",
+    "nonce": "1",
+    "minGas": "34266",
+    "probes": 19,
+    "kitDefault": {
+      "gasLimit": "53477",
+      "maxFeePerGas": "10000000000",
+      "gasSource": "estimate x 1.2",
+      "preview": {
+        "decision": "Approved",
+        "reserveWei": "534770000000000",
+        "availableWei": "10000000000000000"
+      },
+      "previewError": null
+    },
+    "ours": {
+      "gasLimit": "37693",
+      "maxFeePerGas": "2000000000",
+      "preview": {
+        "decision": "Approved",
+        "reserveWei": "75386000000000",
+        "availableWei": "10000000000000000"
+      },
+      "previewError": null,
+      "feeClamped": false,
+      "refused": null
+    },
+    "obligation": {
+      "wei": "34266000000000",
+      "source": "estimate",
+      "gasUsed": "34266",
+      "price": "1000000000"
+    },
+    "likeHash": null,
+    "notes": []
+  },
+  "rows": [
+    {
+      "id": "T0",
+      "account": "B",
+      "sender": "0x3C7f88Bd88b7b0e52AdcCa7AA15c62bBD23c9910",
+      "label": "B control: run(1) sized by `size`",
+      "kind": "0x53",
+      "expect": "SPONSORED_OK",
+      "expectApproved": true,
+      "gasLimit": "37693",
+      "maxFeePerGas": "2000000000",
+      "reserveWorstCaseWei": "75386000000000",
+      "call": {
+        "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+        "value": "0",
+        "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001"
+      },
+      "check": {
+        "decision": "Approved",
+        "reserveWei": "75386000000000",
+        "availableWei": "10000000000000000"
+      },
+      "predictor": "ok",
+      "predictorOk": true,
+      "notes": []
+    },
+    {
+      "id": "T1",
+      "account": "A",
+      "sender": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+      "label": "A run(0): approved, target reverts",
+      "kind": "0x53",
+      "expect": "APPROVED_TARGET_REVERTED",
+      "expectApproved": true,
+      "gasLimit": "37693",
+      "maxFeePerGas": "2000000000",
+      "reserveWorstCaseWei": "75386000000000",
+      "call": {
+        "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+        "value": "0",
+        "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "check": {
+        "decision": "Approved",
+        "reserveWei": "75386000000000",
+        "availableWei": "20000000000000000"
+      },
+      "predictor": "would-revert",
+      "predictorOk": true,
+      "notes": [
+        "eth_call reverts, as predicted (node message: \"execution reverted:\")"
+      ]
+    },
+    {
+      "id": "T6",
+      "account": "A",
+      "sender": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+      "label": "A direct willPay (self-paid, type 0x2)",
+      "kind": "0x2",
+      "expect": "RESERVED_WITHOUT_SPONSORED_TX",
+      "expectApproved": false,
+      "gasLimit": "52489",
+      "maxFeePerGas": "2000000000",
+      "reserveWorstCaseWei": "21000000000000",
+      "call": {
+        "to": "0xfa219F1493D5ee63cEbC266327E40F0A299D431B",
+        "value": "0",
+        "data": "0x1e0cf379000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000a8231000000000000000000000000cde6760ad0b4ff52bcf626a35299c6808d935e5700000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000005208000000000000000000000000000000000000000000000000000000003b9aca00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000100000000000000000000000000000000000000000000000000000000000000200000000000000000000000008c8bd92385a2945b1c9dc3e6e33b4b24e09c0983000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000600000000000000000000000000000000000000000000000000000000000000024a444f5e90000000000000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+      },
+      "check": {
+        "decision": "Approved",
+        "reserveWei": "21000000000000",
+        "availableWei": "20000000000000000"
+      },
+      "predictor": "direct-reserve",
+      "predictorOk": true,
+      "notes": [
+        "the tx's own gas = estimate 47717 + 10%; A pays it itself"
+      ]
+    },
+    {
+      "id": "T2",
+      "account": "A",
+      "sender": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+      "label": "A run(1) with value 1",
+      "kind": "0x53",
+      "expect": "DECLINED_SENDER_PAID | REJECTED_BEFORE_INCLUSION | NOT_INCLUDED",
+      "expectApproved": false,
+      "gasLimit": "37693",
+      "maxFeePerGas": "2000000000",
+      "reserveWorstCaseWei": "75386000000000",
+      "call": {
+        "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+        "value": "1",
+        "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001"
+      },
+      "check": {
+        "decision": "NonZeroValue",
+        "reserveWei": "0",
+        "availableWei": "20000000000000000"
+      },
+      "predictor": "would-decline: NonZeroValue",
+      "predictorOk": true,
+      "notes": []
+    },
+    {
+      "id": "T5",
+      "account": "A",
+      "sender": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+      "label": "A ping() (selector not allowed)",
+      "kind": "0x53",
+      "expect": "DECLINED_SENDER_PAID | REJECTED_BEFORE_INCLUSION | NOT_INCLUDED",
+      "expectApproved": false,
+      "gasLimit": "37693",
+      "maxFeePerGas": "2000000000",
+      "reserveWorstCaseWei": "75386000000000",
+      "call": {
+        "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+        "value": "0",
+        "data": "0x5c36b186"
+      },
+      "check": {
+        "decision": "WrongSelector",
+        "reserveWei": "0",
+        "availableWei": "20000000000000000"
+      },
+      "predictor": "would-decline: WrongSelector",
+      "predictorOk": true,
+      "notes": []
+    },
+    {
+      "id": "T3",
+      "account": "A",
+      "sender": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+      "label": "A run(1) at kit-default sizing (optional)",
+      "kind": "0x53",
+      "expect": "SPONSORED_OK",
+      "expectApproved": true,
+      "gasLimit": "53477",
+      "maxFeePerGas": "10000000000",
+      "reserveWorstCaseWei": "534770000000000",
+      "call": {
+        "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+        "value": "0",
+        "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001"
+      },
+      "check": {
+        "decision": "Approved",
+        "reserveWei": "534770000000000",
+        "availableWei": "20000000000000000"
+      },
+      "predictor": "ok",
+      "predictorOk": true,
+      "notes": []
+    },
+    {
+      "id": "T4",
+      "account": "A",
+      "sender": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+      "label": "A run(1) at `size` output (optional)",
+      "kind": "0x53",
+      "expect": "SPONSORED_OK",
+      "expectApproved": true,
+      "gasLimit": "37693",
+      "maxFeePerGas": "2000000000",
+      "reserveWorstCaseWei": "75386000000000",
+      "call": {
+        "to": "0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983",
+        "value": "0",
+        "data": "0xa444f5e90000000000000000000000000000000000000000000000000000000000000001"
+      },
+      "check": {
+        "decision": "Approved",
+        "reserveWei": "75386000000000",
+        "availableWei": "20000000000000000"
+      },
+      "predictor": "ok",
+      "predictorOk": true,
+      "notes": []
+    }
+  ],
+  "caps": {
+    "ok": true,
+    "violations": [],
+    "counts": {
+      "sponsored53": 6,
+      "direct": 1,
+      "total": 7,
+      "approved": 4
+    },
+    "reservedWei": {
+      "A": "857314000000000",
+      "B": "75386000000000",
+      "C": "0"
+    }
+  },
+  "preflight": {
+    "head": 34483661,
+    "baseFeeWei": "1000000000",
+    "maxGasPriceWei": "20000000000",
+    "chainId": "688689",
+    "payerSupported": true,
+    "historyProbe": {
+      "block": 34256291,
+      "readable": true
+    },
+    "accounts": [
+      {
+        "account": "A",
+        "address": "0xcdE6760ad0b4fF52Bcf626A35299C6808d935E57",
+        "granted": true,
+        "remainingBudgetWei": "20000000000000000",
+        "nonce": "1",
+        "balanceWei": "19979000000000000"
+      },
+      {
+        "account": "B",
+        "address": "0x3C7f88Bd88b7b0e52AdcCa7AA15c62bBD23c9910",
+        "granted": true,
+        "remainingBudgetWei": "10000000000000000",
+        "nonce": "1",
+        "balanceWei": "19979000000000000"
+      },
+      {
+        "account": "C",
+        "address": "0xEa4B2A720FF2DDD0D1de042C0f8BA9c353f49471",
+        "granted": false,
+        "remainingBudgetWei": "0",
+        "nonce": "1",
+        "balanceWei": "19979000000000000"
+      }
+    ],
+    "senderPaidWorstCaseWei": {
+      "A": "255750000000000",
+      "B": "0"
+    },
+    "problems": []
+  },
+  "t6GasEstimate": "47717",
+  "populationFloor": "37693"
+}
