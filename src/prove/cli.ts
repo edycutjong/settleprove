@@ -8,10 +8,10 @@ import { Usage, isAddr, rpcLabel } from '../common.js';
 import { buildPlan, REFERENCE_APP_DEFAULT, runData, type PlanResult } from './plan.js';
 import { CAPS } from './budget.js';
 import { loadKeys, runSends } from './send.js';
+import { renderProof, readStamp } from './proof.js';
 import { renderVerify, runVerify } from './verify.js';
 
 const gwei = (w: bigint): string => `${w / 1_000_000_000n}.${(w % 1_000_000_000n).toString().padStart(9, '0').replace(/0+$/, '') || '0'}`;
-const DISABLED = ['proof'] as const;
 
 /** Largest gasUsed seen for this exact calldata among status-1 SPONSORED_OK rows of an `audit --jsonl` file (the T0 gas floor input). */
 export function populationFloor(path: string, calldata: string): bigint | null {
@@ -56,12 +56,22 @@ export async function cmdProve(argv: string[]): Promise<number> {
     args: argv,
     options: {
       sponsor: { type: 'string' }, rpc: { type: 'string' }, ci: { type: 'boolean' }, population: { type: 'string' }, 'plan-out': { type: 'string' },
-      broadcast: { type: 'boolean' }, 'no-send': { type: 'boolean' }, verify: { type: 'string' }, proof: { type: 'string' }, replay: { type: 'string' }, 'cache-dir': { type: 'string' }, force: { type: 'boolean' }, 'runs-dir': { type: 'string' },
+      broadcast: { type: 'boolean' }, 'no-send': { type: 'boolean' }, verify: { type: 'string' }, proof: { type: 'string' }, replay: { type: 'string' }, 'cache-dir': { type: 'string' }, force: { type: 'boolean' }, out: { type: 'string' }, 'runs-dir': { type: 'string' },
     },
     strict: true,
   });
-  for (const f of DISABLED) if (v[f] !== undefined) throw new Usage(`--${f} is not built in this release`);
   if (v.broadcast && v['no-send']) throw new Usage('--broadcast and --no-send are mutually exclusive');
+  if (v.proof !== undefined) {
+    if (v.broadcast || v['no-send'] || v.verify !== undefined) throw new Usage('--proof is read-only and takes no send flag and no --verify');
+    const replay = v.replay !== undefined;
+    const pr = new Rpc({ url: v.rpc ?? process.env.PHAROS_RPC_URL, cacheDir: v.replay ?? v['cache-dir'], replay });
+    const stamp = await readStamp(pr, replay);
+    const out = await renderProof(v.proof, pr, stamp);
+    if (out.misses.length) { process.stderr.write(`settleprove prove --proof: replay cache miss (fails closed): ${out.misses.length} item(s)\n${out.misses.slice(0, 20).map((m) => `  - ${m}\n`).join('')}`); return 2; }
+    process.stderr.write(`settleprove prove --proof  ${replay ? `REPLAY (${v.replay})` : `LIVE rpc ${rpcLabel(v.rpc ?? process.env.PHAROS_RPC_URL)}`}  live ${pr.stats.liveRequests} requests, cache hits ${pr.stats.cacheHits}\n`);
+    if (v.out) { writeFileSync(v.out, out.markdown + '\n'); process.stderr.write(`wrote ${v.out}\n`); } else process.stdout.write(out.markdown + '\n');
+    return out.ok ? 0 : 1;
+  }
   if (v.verify !== undefined) {
     if (v.broadcast || v['no-send']) throw new Usage('--verify is read-only and takes no send flag');
     const vr = new Rpc({ url: v.rpc ?? process.env.PHAROS_RPC_URL, cacheDir: v.replay ?? v['cache-dir'], replay: v.replay !== undefined });
