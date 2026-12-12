@@ -19,7 +19,7 @@ const aB = privateKeyToAccount(kB).address;
 const SPONSOR = '0xfa219F1493D5ee63cEbC266327E40F0A299D431B' as Hex;
 const row = (kind: '0x53' | '0x2'): PlanRow => ({
   id: kind === '0x53' ? 'T0' : 'T6', account: 'A', sender: aA, label: 'x', kind, expect: 'SPONSORED_OK', expectApproved: true, gasLimit: 37693n, maxFeePerGas: 2_000_000_000n,
-  reserveWorstCaseWei: 0n, call: { to: '0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983', value: 0n, data: '0xa444f5e9' + '0'.repeat(63) + '1' }, check: null, predictor: '', predictorOk: true, notes: [],
+  reserveWorstCaseWei: 0n, call: { to: '0x8C8bd92385A2945b1C9Dc3e6E33b4b24E09c0983', value: 0n, data: ('0xa444f5e9' + '0'.repeat(63) + '1') as `0x${string}` }, check: null, predictor: '', predictorOk: true, notes: [],
 });
 
 describe('send path', () => {

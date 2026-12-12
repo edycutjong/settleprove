@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 import { writeFileSync } from 'node:fs';
 import { CHALLENGE_SPONSOR, Chain, REGISTRY_DEFAULT } from './chain.js';
 import { runAudit } from './engine.js';
+import { renderTxAudit, runTxAudit, txJsonl } from './txmode.js';
 import { Rpc } from './rpc.js';
 import { Usage, isAddr, rpcLabel } from './common.js';
 import { blockLine, budgetLines, footer, header, jsonl, layout, ledgerHeader, rowLine } from './report.js';
@@ -17,9 +18,13 @@ const HELP = `settleprove - read-only fee-attribution reconciler for Pharos type
 usage:
   settleprove audit --from-block N --to-block M [--sponsor 0x..] [--sender 0x..] [--cache-dir D | --replay D]
                     [--jsonl FILE] [--ci] [--no-color] [--strict] [--footer-only]
+  settleprove audit --tx 0xHASH [0xHASH ...] [--sponsor 0x..] [--cache-dir D | --replay D] [--ci] [--jsonl FILE] [--strict]
+                    reviewer mode: who paid, how much quota was debited and why, for each hash
   settleprove audit --blocks N,M,...   read exactly these blocks (e.g. to see declines outside activity blocks)
   settleprove size  --sender 0x.. --target 0x.. --data 0x.. [--sponsor 0x..] [--margin 0.10] [--k 2] [--ci]
   settleprove prove [--ci]            dry-run plan + reviewer preflight (read-only, needs PHAROS_ADDR_A/B only)
+  settleprove prove --verify DIR [--replay CACHE]   re-read and re-classify every recorded boundary tx (read-only, keyless)
+  settleprove prove --proof DIR [--replay CACHE] [--out FILE]   render SUBMISSION_PROOF.md from an accepted run (read-only)
 
 env: PHAROS_RPC_URL (default public Atlantic endpoint), PHAROS_SPONSOR (default ChallengeSponsor),
      PHAROS_ADDR_A / PHAROS_ADDR_B / PHAROS_ADDR_C (prove), PHAROS_REFERENCE_APP.
@@ -31,7 +36,7 @@ function useColor(noColor: boolean | undefined): boolean {
 }
 
 async function cmdAudit(argv: string[]): Promise<number> {
-  const { values: v } = parseArgs({
+  const { values: v, positionals } = parseArgs({
     args: argv,
     options: {
       sponsor: { type: 'string' }, 'from-block': { type: 'string' }, 'to-block': { type: 'string' }, tx: { type: 'string', multiple: true },
@@ -40,12 +45,14 @@ async function cmdAudit(argv: string[]): Promise<number> {
       registry: { type: 'string' }, concurrency: { type: 'string' }, blocks: { type: 'string' },
     },
     strict: true,
+    allowPositionals: true,
   });
   const sponsor = (v.sponsor ?? process.env.PHAROS_SPONSOR ?? CHALLENGE_SPONSOR) as string;
   if (!isAddr(sponsor)) throw new Usage('--sponsor must be a 20-byte hex address');
   const registry = (v.registry ?? REGISTRY_DEFAULT) as string;
   if (!isAddr(registry)) throw new Usage('--registry must be a 20-byte hex address');
-  if (v.tx?.length) throw new Usage('audit --tx (reviewer mode) is not built yet: use --from-block/--to-block');
+  if (positionals.length && !v.tx?.length) throw new Usage(`unexpected argument "${positionals[0]}" (hashes go after --tx)`);
+  if (v.tx?.length) return await cmdAuditTx(v, [...v.tx, ...positionals], sponsor, registry);
   if (v.sender !== undefined && !isAddr(v.sender)) throw new Usage('--sender must be a 20-byte hex address');
   if (v.replay && v.rpc) throw new Usage('--replay answers only from the cache; --rpc makes no sense with it');
   const replay = v.replay !== undefined;
@@ -111,6 +118,40 @@ async function cmdAudit(argv: string[]): Promise<number> {
   }
   if (s.discrepancies.unexplainedBlocks > 0 || s.discrepancies.budgetRows > 0) return 1;
   if (v.strict && s.discrepancies.docVsChainRows > 0) return 1;
+  return 0;
+}
+
+async function cmdAuditTx(v: { sponsor?: string; rpc?: string; 'cache-dir'?: string; replay?: string; jsonl?: string; ci?: boolean; strict?: boolean; 'from-block'?: string; 'to-block'?: string; blocks?: string; sender?: string }, raw: string[], sponsor: string, registry: string): Promise<number> {
+  const hashes = raw.flatMap((x) => x.split(',')).map((x) => x.trim()).filter(Boolean);
+  for (const h of hashes) if (!/^0x[0-9a-fA-F]{64}$/.test(h)) throw new Usage(`--tx wants 32-byte hex hashes, got "${h}"`);
+  if (v['from-block'] !== undefined || v['to-block'] !== undefined || v.blocks !== undefined || v.sender !== undefined) throw new Usage('--tx reads the blocks of the given hashes: it takes no --from-block/--to-block/--blocks/--sender');
+  if (v.replay && v.rpc) throw new Usage('--replay answers only from the cache; --rpc makes no sense with it');
+  const replay = v.replay !== undefined;
+  const rpcUrl = v.rpc ?? process.env.PHAROS_RPC_URL;
+  const rpc = new Rpc({ url: rpcUrl, cacheDir: v.replay ?? v['cache-dir'], replay });
+  // an explicit --sponsor / PHAROS_SPONSOR wins; otherwise a 0x53 tx names its own sponsor in its payer field
+  const explicit = v.sponsor ?? process.env.PHAROS_SPONSOR;
+  const res = await runTxAudit({ rpc, hashes: [...new Set(hashes.map((h) => h.toLowerCase() as Hex))], sponsor: explicit as Hex | undefined, registry: registry as Hex, defaultSponsor: sponsor as Hex });
+  if (res.misses.length > 0) {
+    process.stderr.write(`settleprove: ${replay ? 'replay cache miss (fails closed, no live fallback)' : 'incomplete read'}: ${res.misses.length} item(s) missing\n`);
+    for (const m of res.misses.slice(0, 50)) process.stderr.write(`  - ${m}\n`);
+    if (replay) process.stderr.write('re-record with: audit --tx <hashes> --cache-dir <dir> (live), then --replay <dir>\n');
+    return 2;
+  }
+  const lines = res.audits.map(txJsonl);
+  if (v.jsonl) writeFileSync(v.jsonl, lines.join('\n') + '\n');
+  if (!v.ci) process.stderr.write(`settleprove audit --tx  ${res.audits.length} tx  rpc ${replay ? 'none (replay)' : rpcLabel(rpcUrl)}  ${replay ? `REPLAY ${rpc.stats.cacheHits} cache hits` : `LIVE ${rpc.stats.liveRequests} requests (${rpc.stats.cacheHits} cache hits)`}\n`);
+  if (v.ci) process.stdout.write(lines.join('\n') + '\n');
+  else {
+    const out: string[] = [];
+    for (const a of res.audits) out.push(...renderTxAudit(a));
+    const bad = res.audits.filter((a) => !a.clean);
+    out.push(`audit --tx: ${res.audits.length} tx, ${res.audits.length - bad.length} attributed clean, ${bad.length} with findings`);
+    process.stdout.write(out.join('\n') + '\n');
+  }
+  if (res.audits.some((a) => a.state === 'UNREADABLE' || a.state === 'NOT_FOUND')) return 2;
+  if (res.audits.some((a) => !a.clean)) return 1;
+  if (v.strict && res.audits.some((a) => a.identity?.tier !== 'VERIFIED')) return 1;
   return 0;
 }
 

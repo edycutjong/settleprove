@@ -6,7 +6,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { recoverTransactionAddress, keccak256 } from 'viem';
 import { Chain, REGISTRY_DEFAULT } from '../chain.js';
 import { runAudit } from '../engine.js';
@@ -41,7 +41,7 @@ interface FrozenRow { id: string; account: 'A' | 'B'; sender: Hex; expect: strin
 const EXPLORER = 'https://atlantic.pharosscan.xyz/tx/';
 
 /** Re-derive hash and sender of a type-0x2 tx from the RPC's own fields (the T6 path). */
-async function identity1559(j: Record<string, unknown>): Promise<{ ok: boolean; note: string }> {
+export async function identity1559(j: Record<string, unknown>): Promise<{ ok: boolean; note: string }> {
   try {
     const fields = j as { hash: Hex; from: string; type: string; chainId: string; nonce: string; maxFeePerGas: string; maxPriorityFeePerGas: string; gas: string; to: Hex; value: string; input: Hex; v: string; r: Hex; s: Hex; yParity?: string; accessList?: { address: Hex; storageKeys: Hex[] }[] };
     const { serializeTransaction } = await import('viem');
@@ -59,8 +59,17 @@ async function identity1559(j: Record<string, unknown>): Promise<{ ok: boolean; 
   }
 }
 
+export function resolveLedgerPath(dir: string): string {
+  const own = join(dir, 'send-ledger.json');
+  if (existsSync(own)) return own;
+  // a raw `runs/<ts>` directory: the ledger sits one level up and must name this directory
+  const up = join(dir, '..', 'send-ledger.json');
+  if (existsSync(up) && basename((JSON.parse(readFileSync(up, 'utf8')) as Ledger).runDir) === basename(resolve(dir))) return up;
+  return own;
+}
+
 export async function runVerify(dir: string, rpc: Rpc, sponsorOverride?: Hex): Promise<VerifyResult> {
-  const ledgerPath = join(dir, 'send-ledger.json');
+  const ledgerPath = resolveLedgerPath(dir);
   const planPath = join(dir, 'plan.json');
   if (!existsSync(ledgerPath) || !existsSync(planPath)) throw new Error(`${dir} has no send-ledger.json / plan.json (expected the promoted run evidence)`);
   const ledger = JSON.parse(readFileSync(ledgerPath, 'utf8')) as Ledger;

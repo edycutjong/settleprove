@@ -1,0 +1,199 @@
+/**
+ * `audit --tx <hash...>`: the reviewer mode. For each hash: read the tx from the RPC, re-derive its hash and sender from
+ * the RPC's own fields (identity), classify it and its block with the SAME engine as the range audit, and print who paid,
+ * how much quota was debited and why, in plain language. Read-only and keyless.
+ */
+import { Chain, CHALLENGE_SPONSOR, REGISTRY_DEFAULT } from './chain.js';
+import { verifyRpcIdentity, type RpcTx53 } from './codec53.js';
+import { runAudit } from './engine.js';
+import { identity1559 } from './prove/verify.js';
+import { ReplayMiss, RpcError, type Rpc } from './rpc.js';
+import type { BlockRecord, Hex, TxRow } from './types.js';
+import { addrShort, groupWei, num, ratio1dp, sameAddr, short } from './util.js';
+
+export const EXPLORER_TX = 'https://atlantic.pharosscan.xyz/tx/';
+
+export type TxAuditState = 'ATTRIBUTED' | 'OUT_OF_SCOPE' | 'NOT_FOUND' | 'PENDING' | 'UNREADABLE';
+
+export interface TxAudit {
+  hash: Hex;
+  state: TxAuditState;
+  /** identity of the tx as the RPC reports it: VERIFIED only when hash and sender re-derive from the RPC's own fields */
+  identity: { tier: 'VERIFIED' | 'UNOBSERVABLE'; detail: string } | null;
+  sponsor: Hex | null;
+  sponsorSource: 'flag' | 'tx payer field' | 'default' | null;
+  row: TxRow | null;
+  block: BlockRecord | null;
+  txType: string | null;
+  explorer: string;
+  /** plain-language fee attribution (empty unless ATTRIBUTED) */
+  paragraph: string[];
+  /** true when nothing about this hash is a finding */
+  clean: boolean;
+  reasons: string[];
+}
+
+export interface TxAuditResult { audits: TxAudit[]; misses: string[] }
+
+const wrap = (text: string, indent: number, width = 100): string[] => {
+  const out: string[] = [];
+  let cur = '';
+  for (const word of text.split(' ')) {
+    if (cur && indent + cur.length + 1 + word.length > width) { out.push(cur); cur = word; } else cur = cur ? `${cur} ${word}` : word;
+  }
+  if (cur) out.push(cur);
+  return out.map((l) => ' '.repeat(indent) + l);
+};
+
+/** The plain-language fee-attribution paragraph for one classified row (every number comes from the row or its block). */
+export function explainRow(row: TxRow, block: BlockRecord, sponsor: Hex): string[] {
+  const out: string[] = [];
+  const S = addrShort(row.sender);
+  const P = addrShort(sponsor);
+  const bd = block.budgetDeltas.find((d) => sameAddr(d.sender, row.sender)) ?? null;
+  const vault = block.basis === 'SETTLEMENT_RECONCILED' && block.verdict !== null && block.vaultBefore !== null && block.vaultAfter !== null
+    ? `Vault: the sponsor's SponsorRegistry balance (lockedBalanceOf) read ${groupWei(block.vaultBefore)} wei at block ${block.block - 1} and ${groupWei(block.vaultAfter)} wei at block ${block.block}, so the block charged ${groupWei(block.chargedWei ?? 0n)} wei against ${groupWei(block.owedWei)} wei owed by its sponsored txs: block verdict ${block.verdict}${block.verdict === 'MATCHED' ? ' (the vault paid exactly what the receipts say it owed)' : block.verdict === 'NOT_RECONCILABLE' ? ` (another tx in the block may write the vault: ${block.writeCandidates.map((w) => short(w.hash)).join(', ')})` : ''}.`
+    : `Vault: block ${block.block} basis is ${block.basis}; the vault side could not be reconciled for this block (${block.vaultBefore === null || block.vaultAfter === null ? 'state at N-1 or N was not readable' : 'fee price unavailable'}), so only the receipt-side numbers above are claimed.`;
+  const sentence = (...p: string[]): void => { out.push(p.join(' ')); };
+
+  const position = `Tx ${short(row.hash)} is a type ${row.type} transaction from ${S}, included in block ${row.block} at index ${row.index} with receipt status ${row.status}${row.status === 1 ? ' (success)' : ' (reverted)'}.`;
+  switch (row.verdict) {
+    case 'SPONSORED_OK':
+    case 'APPROVED_TARGET_REVERTED': {
+      const o = row.feeObligationWei ?? 0n;
+      const r = row.reservedWei ?? 0n;
+      const cap = row.maxFeePerGas !== null ? row.gasLimit * row.maxFeePerGas : null;
+      const x = row.feeObligationWei !== null && o > 0n ? ratio1dp(r, o) : null;
+      sentence(position);
+      sentence(`Who paid: the sponsor ${P} is the fee payer (the tx's payer field names it, a QuotaReserved log from it carries this sender and nonce)${row.verdict === 'APPROVED_TARGET_REVERTED' ? '. The target call reverted, but the sponsor had approved the tx, so it still reserved quota and the vault still owes the fee' : ''}.`
+        + (row.senderBalanceDeltaWei !== null ? ` The sender ${S} paid no fee: its native balance moved ${groupWei(row.senderBalanceDeltaWei)} wei across the block.` : ` The sender's native balance was not readable, so "the sender paid nothing" is not claimed.`));
+      sentence(`Quota debited: ${groupWei(r)} wei reserved from the sender's budget at inclusion (QuotaReserved.reservedWei)${cap !== null ? `; gasLimit ${row.gasLimit} x maxFeePerGas ${groupWei(row.maxFeePerGas ?? 0n)} wei = ${groupWei(cap)} wei, ${cap === r ? 'which equals the reservation' : 'which does NOT equal the reservation'}` : ''}.`
+        + (bd && bd.beforeWei !== null && bd.afterWei !== null ? ` The sender's remaining budget read ${groupWei(bd.beforeWei)} wei at block ${row.block - 1} and ${groupWei(bd.afterWei)} wei at block ${row.block}: ${bd.ok ? `a drop of ${groupWei(bd.beforeWei - bd.afterWei)} wei, equal to everything this sender reserved in the block` : `a drop of ${groupWei(bd.beforeWei - bd.afterWei)} wei, which does NOT match the ${groupWei(bd.reservedWei)} wei reserved in the block (a budget-book finding)`}.` : ' The budget could not be read at N-1/N.'));
+      sentence(`Fee obligation: gasUsed ${row.gasUsed} x effectiveGasPrice ${groupWei(row.effectiveGasPrice)} wei (${row.effectiveGasPriceSource}) = ${groupWei(o)} wei, so the reservation was ${x !== null ? `${x}x` : 'n/a'} the obligation (a hold sized by gasLimit x maxFeePerGas; the vault is charged the obligation, not the hold).`);
+      sentence(vault);
+      break;
+    }
+    case 'DECLINED_SENDER_PAID':
+      sentence(position);
+      sentence(`Who paid: the sender ${S}. The tx names the sponsor ${P} as payer but the sponsor did not approve it: there is no QuotaReserved log from it. The tx was still included (status 0) and used the sender's nonce.`
+        + (row.senderChargeWei !== null ? ` The sender's balance moved ${groupWei(row.senderBalanceDeltaWei ?? 0n)} wei across the block, which the balance equation attributes as ${groupWei(row.senderChargeWei)} wei of fee (${row.feeFormula === 'neither' ? 'gasUsed x price; the equation is open' : `${row.feeFormula} x ${groupWei(row.effectiveGasPrice)} wei`}).` : ' The charge was not measured.'));
+      sentence('Quota debited: none. No reservation was made, so the sender\'s budget at the sponsor is unchanged by this tx.'
+        + (bd && bd.beforeWei !== null && bd.afterWei !== null ? ` (Budget read ${groupWei(bd.beforeWei)} wei at ${row.block - 1} and ${groupWei(bd.afterWei)} wei at ${row.block}.)` : ''));
+      sentence(`Vault: not touched by this tx; the vault book excludes it. ${vault.replace(/^Vault: /, 'The block as a whole: ')}`);
+      break;
+    case 'RESERVED_WITHOUT_SPONSORED_TX':
+      sentence(position);
+      sentence(`Who paid: the sender ${S} paid the gas of this plain transaction. It called the sponsor's willPay directly, which reserved ${groupWei(row.reservedWei ?? 0n)} wei of the sender's budget (QuotaReserved) without any sponsored transaction behind it, so there is no fee obligation and nothing is charged to the vault.`
+        + (row.senderChargeWei !== null ? ` The sender's own gas charge was measured at ${groupWei(row.senderChargeWei)} wei (${row.feeFormula} x ${groupWei(row.effectiveGasPrice)} wei).` : ''));
+      sentence(`Quota debited: ${groupWei(row.reservedWei ?? 0n)} wei (a reservation that settles nothing).`);
+      sentence(vault.replace(/^Vault: /, 'The block as a whole: '));
+      break;
+    default:
+      sentence(position);
+      sentence(`Not attributed: ${row.notes.join('; ') || 'the tx matches no verdict rule'}. The tool prints UNRESOLVED instead of guessing who paid.`);
+  }
+  return out;
+}
+
+export async function runTxAudit(p: { rpc: Rpc; hashes: Hex[]; sponsor?: Hex; registry?: Hex; defaultSponsor?: Hex; concurrency?: number }): Promise<TxAuditResult> {
+  const registry = p.registry ?? REGISTRY_DEFAULT;
+  const chain = new Chain(p.rpc);
+  const misses: string[] = [];
+  const audits: TxAudit[] = [];
+  const blocksToRead = new Map<string, { sponsor: Hex; block: number }>();
+  const staged: { a: TxAudit; block?: number }[] = [];
+  for (const hash of p.hashes) {
+    const a: TxAudit = { hash, state: 'UNREADABLE', identity: null, sponsor: null, sponsorSource: null, row: null, block: null, txType: null, explorer: `${EXPLORER_TX}${hash}`, paragraph: [], clean: false, reasons: [] };
+    audits.push(a);
+    let tx: (RpcTx53 & { blockNumber?: string | null; type?: string; from?: string; payer?: string }) | null;
+    try {
+      tx = await p.rpc.call('eth_getTransactionByHash', [hash]);
+    } catch (e) {
+      if (e instanceof ReplayMiss) { misses.push(`eth_getTransactionByHash ${hash}`); a.reasons.push('replay cache miss'); continue; }
+      if (e instanceof RpcError) { a.reasons.push(`RPC error ${e.code}: ${e.message}`); continue; }
+      throw e;
+    }
+    if (!tx) { a.state = 'NOT_FOUND'; a.reasons.push('the node has no such transaction'); continue; }
+    a.txType = tx.type ?? null;
+    if (tx.hash && tx.hash.toLowerCase() !== hash.toLowerCase()) a.reasons.push(`the node returned a different hash (${tx.hash})`);
+    if (!tx.blockNumber) { a.state = 'PENDING'; a.reasons.push('not included yet (no block number)'); continue; }
+    if ((tx.type ?? '').toLowerCase() === '0x53') {
+      const id = await verifyRpcIdentity(tx);
+      a.identity = id.tier === 'VERIFIED'
+        ? { tier: 'VERIFIED', detail: `hash and sender re-derived from the RPC's own fields (sender ${tx.from}, payer ${tx.payer})` }
+        : { tier: 'UNOBSERVABLE', detail: id.reason ?? 'could not re-derive' };
+    } else if ((tx.type ?? '').toLowerCase() === '0x2') {
+      const r = await identity1559(tx as unknown as Record<string, unknown>);
+      a.identity = r.ok ? { tier: 'VERIFIED', detail: `type 0x2: ${r.note} (sender ${tx.from})` } : { tier: 'UNOBSERVABLE', detail: r.note };
+    } else a.identity = { tier: 'UNOBSERVABLE', detail: `no re-derivation implemented for tx type ${tx.type}` };
+    const flag = p.sponsor;
+    const fromPayer = (tx.type ?? '').toLowerCase() === '0x53' && tx.payer && /^0x[0-9a-fA-F]{40}$/.test(tx.payer) && !sameAddr(tx.payer, tx.from ?? '') ? (tx.payer.toLowerCase() as Hex) : null;
+    a.sponsor = (flag ?? fromPayer ?? p.defaultSponsor ?? CHALLENGE_SPONSOR).toLowerCase() as Hex;
+    a.sponsorSource = flag ? 'flag' : fromPayer ? 'tx payer field' : 'default';
+    const n = num(tx.blockNumber);
+    blocksToRead.set(`${a.sponsor.toLowerCase()}:${n}`, { sponsor: a.sponsor, block: n });
+    staged.push({ a, block: n });
+  }
+  // one engine pass per (sponsor, block): a block shared by several hashes is read once
+  const bySponsor = new Map<string, number[]>();
+  for (const { sponsor, block } of blocksToRead.values()) bySponsor.set(sponsor, [...(bySponsor.get(sponsor) ?? []), block]);
+  const results = new Map<string, Awaited<ReturnType<typeof runAudit>>>();
+  for (const [sponsor, blocks] of bySponsor) {
+    const res = await runAudit({ chain, sponsor: sponsor as Hex, registry, blocks, concurrency: p.concurrency ?? 2 });
+    results.set(sponsor, res);
+    for (const m of res.misses) misses.push(m.what);
+  }
+  for (const { a, block } of staged) {
+    const res = results.get(a.sponsor!.toLowerCase())!;
+    const row = res.rows.find((r) => r.hash.toLowerCase() === a.hash.toLowerCase()) ?? null;
+    const blk = res.blocks.find((b) => b.block === block) ?? null;
+    if (!blk) { a.state = 'UNREADABLE'; a.reasons.push(`block ${block} could not be read completely`); continue; }
+    a.block = blk;
+    if (!row) {
+      a.state = 'OUT_OF_SCOPE';
+      a.reasons.push(`not in ${addrShort(a.sponsor!)}'s books: it is not a type-0x53 tx naming that sponsor as payer, it emitted no QuotaReserved from it and it is not a plain call to it`);
+      continue;
+    }
+    a.row = row;
+    a.state = 'ATTRIBUTED';
+    a.paragraph = explainRow(row, blk, a.sponsor!);
+    if (row.verdict === 'UNRESOLVED') a.reasons.push('UNRESOLVED: who paid could not be established');
+    if (blk.verdict === 'UNEXPLAINED') a.reasons.push(`block ${blk.block} is UNEXPLAINED (vault residual ${groupWei(blk.residualWei ?? 0n)} wei, unconfirmed: run scripts/recompute-block.mjs)`);
+    const bd = blk.budgetDeltas.find((d) => sameAddr(d.sender, row.sender));
+    if (bd && bd.ok === false) a.reasons.push('budget-book mismatch for the sender in this block');
+  }
+  for (const a of audits) a.clean = a.state === 'ATTRIBUTED' && a.reasons.length === 0;
+  misses.sort();
+  return { audits, misses: [...new Set(misses)] };
+}
+
+export function renderTxAudit(a: TxAudit): string[] {
+  const o: string[] = [];
+  o.push(`tx ${a.hash}`);
+  o.push(`  explorer   ${a.explorer}`);
+  if (a.identity) o.push(...wrap(`identity   ${a.identity.tier}  ${a.identity.detail}`, 2).map((l, i) => (i === 0 ? l : `  ${' '.repeat(11)}${l.trimStart()}`)));
+  if (a.row && a.block) {
+    o.push(`  position   block ${a.row.block} index ${a.row.index}  type ${a.row.type}  status ${a.row.status}  sponsor ${a.sponsor} (${a.sponsorSource})`);
+    o.push(`  verdict    ${a.row.verdict}  tier ${a.row.tier}  |  block ${a.block.block}: ${a.block.verdict ?? a.block.basis}`);
+    o.push('');
+    for (const line of a.paragraph) o.push(...wrap(line, 2));
+  } else {
+    o.push(`  state      ${a.state}`);
+  }
+  for (const r of a.reasons) o.push(`  finding    ${r}`);
+  o.push('');
+  return o;
+}
+
+export function txJsonl(a: TxAudit): string {
+  const r = a.row;
+  return JSON.stringify({
+    kind: 'txaudit', hash: a.hash, state: a.state, identity: a.identity, sponsor: a.sponsor, sponsorSource: a.sponsorSource, txType: a.txType,
+    block: r?.block ?? null, index: r?.index ?? null, status: r?.status ?? null, verdict: r?.verdict ?? null, tier: r?.tier ?? null,
+    sender: r?.sender ?? null, payer: r?.payer ?? null,
+    gasLimit: r ? r.gasLimit.toString() : null, maxFeePerGas: r?.maxFeePerGas?.toString() ?? null, gasUsed: r ? r.gasUsed.toString() : null, effectiveGasPrice: r ? r.effectiveGasPrice.toString() : null,
+    feeObligationWei: r?.feeObligationWei?.toString() ?? null, reservedWei: r?.reservedWei?.toString() ?? null, senderChargeWei: r?.senderChargeWei?.toString() ?? null, senderBalanceDeltaWei: r?.senderBalanceDeltaWei?.toString() ?? null,
+    blockVerdict: a.block?.verdict ?? null, blockBasis: a.block?.basis ?? null, chargedWei: a.block?.chargedWei?.toString() ?? null, owedWei: a.block?.owedWei?.toString() ?? null,
+    explorer: a.explorer, paragraph: a.paragraph, findings: a.reasons, clean: a.clean,
+  });
+}
