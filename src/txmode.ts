@@ -63,7 +63,7 @@ export function answerLine(row: TxRow, sponsor: Hex): string {
         ? `paid by the sender ${S} (${groupWei(row.senderChargeWei!)} wei) | quota debited none | no sponsor approval observed (no QuotaReserved)`
         : `sender payment not established (${row.senderChargeWei === null ? 'charge not measured' : 'balance equation open'}) | quota debited none | no sponsor approval observed (no QuotaReserved)`;
     case 'RESERVED_WITHOUT_SPONSORED_TX':
-      return `paid by the sender ${S} (its own gas) | quota debited ${groupWei(row.reservedWei ?? 0n)} wei | direct call to the sponsor, no sponsored tx behind it`;
+      return `paid by the sender ${S} (its own gas) | quota debited ${groupWei(row.reservedWei ?? 0n)} wei | ${row.to !== null && sameAddr(row.to, sponsor) ? 'direct call to the sponsor' : `called ${addrShort(row.to ?? '0x')}, which reached the sponsor (call path not traced)`}, no sponsored tx behind it`;
     default:
       return 'not attributed (UNRESOLVED)';
   }
@@ -112,7 +112,7 @@ export function explainRow(row: TxRow, block: BlockRecord, sponsorIn: Hex): stri
       out.push(`Vault: this tx does not touch it and the vault book excludes it. For the block as a whole, ${vault}`);
       break;
     case 'RESERVED_WITHOUT_SPONSORED_TX':
-      out.push(`Who paid: the sender ${S} paid the gas of this plain transaction. It called the sponsor directly, and a QuotaReserved log from the sponsor shows ${groupWei(row.reservedWei ?? 0n)} wei of the sender's budget reserved without any sponsored transaction behind it, so there is no fee obligation and the vault is not charged for it.`
+      out.push(`Who paid: the sender ${S} paid the gas of this plain transaction. ${row.to !== null && sameAddr(row.to, sponsor) ? 'It called the sponsor directly' : `It called ${addrShort(row.to ?? '0x')}, not the sponsor; the inner call path is not traced (traces are off)`}, and a QuotaReserved log from the sponsor shows ${groupWei(row.reservedWei ?? 0n)} wei of the sender's budget reserved without any sponsored transaction behind it, so there is no fee obligation and the vault is not charged for it.`
         + (row.senderChargeWei !== null ? ` The sender's own gas charge was measured at ${groupWei(row.senderChargeWei)} wei (${row.feeFormula} x ${groupWei(row.effectiveGasPrice)} wei).` : ''));
       out.push(`Quota debited: ${groupWei(row.reservedWei ?? 0n)} wei. ${budgetRead}`);
       out.push(`Vault: no sponsored tx settles against this reservation in this block. For the block as a whole, ${vault}`);

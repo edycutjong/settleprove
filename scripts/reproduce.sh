@@ -9,6 +9,8 @@ cd "$(dirname "$0")/.."
 mode="${1:-offline}"
 [ -f dist/cli.js ] || { echo "dist/cli.js is missing: run \`npm ci && npm run build\` first" >&2; exit 2; }
 export NO_COLOR=1
+# the committed evidence is for one sponsor: a caller's PHAROS_SPONSOR must not redirect the replay
+unset PHAROS_SPONSOR
 CLI="node dist/cli.js"
 CACHE=evidence/rpc-cache
 HASHES=$(node -e "console.log(JSON.parse(require('fs').readFileSync('evidence/send-ledger.json','utf8')).sends.map(s=>s.hash).join(' '))")

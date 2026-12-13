@@ -11,8 +11,8 @@ Boundary evidence for the Pharos Build Gasless bounty (Track 2, SettleProve). Re
 | field | value |
 |---|---|
 | web3_clientVersion (as reported by the RPC endpoint at generation time; the endpoint may be a gateway in front of the node) | portal/1.0.0 |
-| head block when generated | 34485794 |
-| generated (the boundary txs were included earlier: see their blocks below) | 2026-12-12T10:21:16.381Z |
+| head block when generated | 34545025 |
+| generated (the boundary txs were included earlier: see their blocks below) | 2026-12-13T06:23:07.836Z |
 | stamp provenance | LIVE read at generation time |
 | row provenance | LIVE |
 
@@ -33,7 +33,7 @@ _Everything below this table is byte-identical between a LIVE render and a REPLA
 | gate | result | detail |
 |---|---|---|
 | frozen plan.json matches the ledger sha256 | PASS | f81a58f089abb301795fb77b95fa7e7626361b2bb78f03a81d5a307699081f64 |
-| the plan was frozen before the first own tx was included | PASS | plan frozen 2026-12-12T09:40:31.139Z (local clock) before block 34483699 at 2026-12-12T09:40:34.000Z (chain clock) |
+| the plan's recorded freeze time precedes the first own tx (a consistency check of two clocks, not independent proof) | PASS | plan frozen 2026-12-12T09:40:31.139Z (local clock) before block 34483699 at 2026-12-12T09:40:34.000Z (chain clock) |
 | the run was not stopped by a systemic sponsor error | PASS | not blocked |
 | Account B control tx: sponsored, included, status 1 | PASS | T0 0xa4075c6a1f2d0089d44d5c71cbe90d308795e9d721eab625da415cdb76341185 |
 | >= 2 boundary cases with confirmed receipts (T1 and T6 are the guaranteed pair; an included T2/T5 decline also counts) | PASS | T1=APPROVED_TARGET_REVERTED, T6=RESERVED_WITHOUT_SPONSORED_TX, T2=DECLINED_SENDER_PAID, T5=DECLINED_SENDER_PAID |

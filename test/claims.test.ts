@@ -3,6 +3,8 @@
  * Each case below is a branch where an earlier version printed more than it had measured (found in an outside
  * architecture review). The committed evidence does not hit these branches, so these tests are the only proof they hold.
  */
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { QUOTA_RESERVED_TOPIC } from '../src/abi.js';
@@ -11,7 +13,8 @@ import { classifyTx, receiptStatus } from '../src/classify.js';
 import { runAudit } from '../src/engine.js';
 import { declinePaymentProved, summarize } from '../src/reconcile.js';
 import { Rpc, RpcError } from '../src/rpc.js';
-import { bisectMinGas } from '../src/sizer.js';
+import { bisectMinGas, isExecutionFailure } from '../src/sizer.js';
+import { runVerify } from '../src/prove/verify.js';
 import { answerLine, explainRow, reservationPair, type TxAudit } from '../src/txmode.js';
 import type { Hex, RpcReceipt, RpcTx, TxRow } from '../src/types.js';
 
@@ -134,5 +137,52 @@ describe('size reads only an execution failure as "this gas is too low"', () => 
 
   it('an execution error at the gas cap means nothing to size (null), as before', async () => {
     expect(await bisectMinGas(rpcAnswering(3), spec, CHALLENGE_SPONSOR, 1_000_000_000n, '0x1')).toBeNull();
+  });
+});
+
+describe('round-2 review, second pass', () => {
+  it('Atlantic\'s out-of-gas code (-32015) is an execution failure; a refused request is not', () => {
+    expect(isExecutionFailure(new RpcError(-32015, 'The execution has run out of gas.'))).toBe(true);
+    expect(isExecutionFailure(new RpcError(3, 'execution reverted: '))).toBe(true);
+    expect(isExecutionFailure(new RpcError(-32602, 'invalid params'))).toBe(false);
+    expect(isExecutionFailure(new RpcError(-32005, 'limit exceeded'))).toBe(false);
+  });
+
+  it('a plain tx carrying another sender\'s QuotaReserved is UNRESOLVED, not that sender\'s reservation', () => {
+    const plain = tx({ type: '0x2', payer: undefined, from: ('0x' + 'a1'.repeat(20)) as Hex });
+    expect(classifyTx(plain, receipt({ from: plain.from }), 1, ctx)!.verdict).toBe('UNRESOLVED');
+    const own = tx({ type: '0x2', payer: undefined, to: CHALLENGE_SPONSOR });
+    const r = classifyTx(own, receipt({ to: CHALLENGE_SPONSOR }), 1, ctx)!;
+    expect(r.verdict).toBe('RESERVED_WITHOUT_SPONSORED_TX');
+    expect(answerLine(r, CHALLENGE_SPONSOR)).toContain('direct call to the sponsor');
+    const via = classifyTx(tx({ type: '0x2', payer: undefined }), receipt(), 1, ctx)!;
+    expect(answerLine(via, CHALLENGE_SPONSOR)).toContain('call path not traced');
+  });
+
+  it('a pending tx object is never cached (it would read PENDING forever)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sp-pend-'));
+    let calls = 0;
+    const rpc = new Rpc({ cacheDir: dir, sleep: async () => {}, fetchImpl: (async (_u: unknown, init: { body: string }) => {
+      calls++;
+      const { id } = JSON.parse(init.body);
+      return { status: 200, text: async () => JSON.stringify({ jsonrpc: '2.0', id, result: { hash: tx().hash, blockNumber: null } }) };
+    }) as never });
+    await rpc.call('eth_getTransactionByHash', [tx().hash]);
+    await rpc.call('eth_getTransactionByHash', [tx().hash]);
+    expect(calls).toBe(2);
+  });
+
+  it('prove --verify fails when the ledger is missing planned rows (a truncated ledger cannot pass)', async () => {
+    const ev = join(import.meta.dirname, '..', 'evidence');
+    const dir = mkdtempSync(join(tmpdir(), 'sp-trunc-'));
+    cpSync(join(ev, 'plan.json'), join(dir, 'plan.json'));
+    const ledger = JSON.parse(readFileSync(join(ev, 'send-ledger.json'), 'utf8'));
+    const full = await runVerify(ev, new Rpc({ cacheDir: join(ev, 'rpc-cache'), replay: true }));
+    expect(full.ok).toBe(true);
+    ledger.sends = ledger.sends.filter((x: { id: string }) => ['T0', 'T1', 'T6'].includes(x.id));
+    writeFileSync(join(dir, 'send-ledger.json'), JSON.stringify({ ...ledger, runDir: dir }));
+    const cut = await runVerify(dir, new Rpc({ cacheDir: join(ev, 'rpc-cache'), replay: true }));
+    expect(cut.ok).toBe(false);
+    expect(cut.gates.find((g) => g.name.startsWith('every recorded tx'))!.detail).toContain('T2 missing from the ledger');
   });
 });

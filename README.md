@@ -111,7 +111,7 @@ Starter kit: [code-tsao/pharos-sponsored-tx-challenge-starter-kit](https://githu
 
 No wallet needed anywhere to audit: every `audit` and `prove --verify` read is a public call. Only the author's own boundary run spent testnet PHRS, from the two assigned accounts, inside a quota cap fixed before the first send.
 
-The boundary run (blocks 34,483,699 to 34,483,730, one transaction per block; the plan was frozen before the first send and its sha256 matches the send ledger). All seven blocks reconcile `MATCHED`, all rows `VERIFIED`. Full table with explorer links: [`SUBMISSION_PROOF.md`](SUBMISSION_PROOF.md).
+The boundary run (blocks 34,483,699 to 34,483,730, one transaction per block; the plan's recorded freeze time precedes the first send, a local-clock vs chain-clock consistency check, and its sha256 matches the send ledger). All seven blocks reconcile `MATCHED`, all rows `VERIFIED`. Full table with explorer links: [`SUBMISSION_PROOF.md`](SUBMISSION_PROOF.md).
 
 | id | case | verdict | tx |
 |---|---|---|---|
@@ -134,7 +134,7 @@ What the two real ranges say (`evidence/audit-pinned-window.txt`, `evidence/audi
 
 | metric | value |
 |---|---|
-| Tests | 155 passing across 11 files (`npm test`; output in `evidence/test-run.txt`); CI runs them plus the offline reproduce on Node 22 and 24 |
+| Tests | 159 passing across 11 files (`npm test`; output in `evidence/test-run.txt`); CI runs them plus the offline reproduce on Node 22 and 24 |
 | Offline reproduction | `scripts/reproduce.sh offline`: every committed output re-rendered from `evidence/rpc-cache` and compared byte for byte, 7 comparisons, all `IDENTICAL` (`evidence/reproduce-offline.txt`; an earlier network-blocked run is in `evidence/replay-cmp.txt`) |
 | Independent recompute | `scripts/recompute-block.mjs` recomputes sampled blocks from raw RPC without the engine (`evidence/recompute-check-*.txt`) |
 | Codec anchors | EIP test vector plus 7 real Atlantic hashes, `cast` agrees 7/7 |
@@ -208,7 +208,7 @@ Install from GitHub: `npm install github:edycutjong/settleprove` (its `prepare` 
 ## 🧪 Testing & CI
 
 ```bash
-npm test                 # builds, then vitest: 155 tests, offline
+npm test                 # builds, then vitest: 159 tests, offline
 npm run typecheck
 scripts/reproduce.sh offline
 ```

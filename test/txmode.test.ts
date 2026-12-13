@@ -210,7 +210,7 @@ describe('prove --proof (offline replay)', () => {
     const known = new Set(ledger.sends.map((x) => x.hash.toLowerCase()));
     for (const m of r.stdout.match(/0x[0-9a-fA-F]{64}/g) ?? []) expect(known.has(m.toLowerCase()), `unexpected 32-byte value in the proof: ${m.slice(0, 10)}...`).toBe(true);
     expect(r.stdout).toMatch(/## Headline\n\n\*\*Same call, same 34_266_000_000_000 wei settled: 534_770_000_000_000 wei of quota debited/);
-    expect(r.stdout).toMatch(/the plan was frozen before the first own tx was included \| PASS/);
+    expect(r.stdout).toMatch(/the plan.s recorded freeze time precedes the first own tx \(a consistency check of two clocks, not independent proof\) \| PASS/);
   });
 
   it('a tampered plan.json flips the sha gate to FAIL and exits 1', () => {

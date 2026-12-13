@@ -76,15 +76,17 @@ async function succeeds(rpc: Rpc, body: Record<string, unknown>, block: string):
     await rpc.call('eth_call', [body, block]);
     return true;
   } catch (e) {
-    // only an execution failure (revert / out of gas) is a "no" from the bisection; a request the node refused
-    // (bad params, unknown method, rate limit) says nothing about the call and must not be read as a revert
-    if (e instanceof RpcError && !NOT_EXECUTION.has(e.code)) return false;
+    // only an execution failure is a "no" from the bisection; any other RPC error (refused request, rate limit,
+    // missing state) says nothing about the call and aborts instead of being read as "too little gas"
+    if (e instanceof RpcError && isExecutionFailure(e)) return false;
     throw e;
   }
 }
 
-/** JSON-RPC codes that mean the request itself was refused, not that the call ran and failed. */
-const NOT_EXECUTION = new Set([-32700, -32600, -32601, -32602, -32005]);
+/** Execution failures as Atlantic reports them (measured 2026-12-13 with eth_call + payer on run(1)):
+ *  too little gas -> -32015 "The execution has run out of gas."; a revert -> 3 "execution reverted". */
+export const isExecutionFailure = (e: RpcError): boolean =>
+  e.code === 3 || e.code === -32015 || /execution reverted|run out of gas|out of gas/i.test(e.message);
 
 /** Smallest gas at which the call succeeds, or null when it fails even at `hi` (it reverts regardless of gas). */
 export async function bisectMinGas(rpc: Rpc, spec: CallSpec, sponsor: Hex, maxFee: bigint, block: string, lo = 21_000n, hi = 300_000n): Promise<{ gas: bigint; probes: number } | null> {

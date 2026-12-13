@@ -109,7 +109,8 @@ export function classifyTx(tx: RpcTx, receipt: RpcReceipt, block: number, ctx: C
     reservedWei = null;
     remainingWei = null;
     tier = 'INFERRED'; // absence of a log; the sender balance equation can upgrade it
-  } else if (!is53 && events.length > 0) {
+  } else if (!is53 && events.length > 0 && events.every((e) => sameAddr(e.sender, tx.from))) {
+    // a plain tx is attributed only the reservations made for its own sender; another sender's event stays UNRESOLVED
     verdict = 'RESERVED_WITHOUT_SPONSORED_TX';
     reservedWei = reserved(events);
     remainingWei = lastRemaining(events);
@@ -118,6 +119,7 @@ export function classifyTx(tx: RpcTx, receipt: RpcReceipt, block: number, ctx: C
     reservedWei = reserved(events);
     remainingWei = lastRemaining(events);
     if (named && status === 1 && events.length === 0) notes.push('status 1, names the sponsor, but no QuotaReserved');
+    else if (!is53 && events.length > 0) notes.push('a plain tx whose receipt carries QuotaReserved for another sender');
     else if (events.length > 0 && mine.length !== events.length) notes.push('QuotaReserved sender/nonce does not match the tx');
     else notes.push('matches no verdict rule');
     tier = 'UNOBSERVABLE';

@@ -89,7 +89,9 @@ export function isMoving(method: string, params: unknown[]): boolean {
 
 /** A result that may legitimately change later (a tx or block not seen yet) is never cached. */
 function isTransientNull(method: string, result: unknown): boolean {
-  return result === null && ['eth_getTransactionByHash', 'eth_getTransactionReceipt', 'eth_getBlockByNumber', 'eth_getBlockByHash'].includes(method);
+  if (result === null) return ['eth_getTransactionByHash', 'eth_getTransactionReceipt', 'eth_getBlockByNumber', 'eth_getBlockByHash'].includes(method);
+  // a pending tx (no inclusion block yet) is a moving answer too: caching it would report PENDING forever
+  return method === 'eth_getTransactionByHash' && typeof result === 'object' && (result as { blockNumber?: unknown }).blockNumber == null;
 }
 
 /** Only deterministic reverts are cached; rate-limit / header-not-found style errors are not. */
@@ -154,6 +156,8 @@ export class Rpc {
           if (!line.trim()) return;
           try {
             const c = JSON.parse(line) as CacheLine;
+            // a moving answer recorded by an older version (e.g. a pending tx) is never served: record refetches, replay misses
+            if (!c.response?.error && isTransientNull(c.method, c.response?.result)) return;
             // the key is derived from method + params, never stored: a stored 64-hex field trips secret scanners
             this.cache.set(requestKey(c.method, c.params), c);
           } catch {

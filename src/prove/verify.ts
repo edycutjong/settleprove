@@ -118,6 +118,7 @@ export async function runVerify(dir: string, rpc: Rpc, sponsorOverride?: Hex): P
         const row = rowByHash.get(s.hash!.toLowerCase());
         if (row) observed = row.verdict; else notes.push('tx not classified by the engine (block unreadable or no sponsor involvement)');
         const allowed = expected.split('|').map((x) => x.trim());
+        if (row && row.tier !== 'VERIFIED') notes.push(`row tier ${row.tier}, not VERIFIED`);
         ok = row !== undefined && allowed.includes(observed) && identity.startsWith('VERIFIED') && notes.length === 0;
         if (row) notes.push(`fee obligation ${row.feeObligationWei !== null ? groupWei(row.feeObligationWei) : 'n/a'} wei, reserved ${row.reservedWei !== null ? groupWei(row.reservedWei) : 'n/a'} wei, tier ${row.tier}`);
       } catch (e) {
@@ -138,7 +139,15 @@ export async function runVerify(dir: string, rpc: Rpc, sponsorOverride?: Hex): P
     }
     rows.push({ id: s.id, hash: s.hash, expected, observed, ok, identity, explorer: s.hash ? `${EXPLORER}${s.hash}` : null, notes });
   }
-  const bv = (audit?.blocks ?? []).map((b) => ({ block: b.block, verdict: b.verdict ?? 'n/a', basis: b.basis }));
+  const bv = (audit?.blocks ?? []).map((b) => ({ block: b.block, verdict: b.verdict ?? 'n/a', basis: b.basis, budgetOk: b.budgetDeltas.every((d) => d.ok === true) }));
+  // completeness: every frozen plan row has exactly one terminal ledger entry (a truncated ledger must not pass)
+  const TERMINAL = new Set(['included', 'not_included', 'rejected', 'skipped']);
+  const ledgerIds = ledger.sends.map((x) => x.id.replace("'", ''));
+  const coverage: string[] = [];
+  for (const r of plan.rows) if (!ledgerIds.includes(r.id)) coverage.push(`${r.id} missing from the ledger`);
+  for (const x of ledger.sends) if (!TERMINAL.has(x.state)) coverage.push(`${x.id} state ${x.state} is not terminal`);
+  const dup = ledger.sends.map((x) => x.id).filter((id, i, a) => a.indexOf(id) !== i);
+  if (dup.length) coverage.push(`duplicate ledger ids ${[...new Set(dup)].join(', ')}`);
 
   const by = (id: string): VerifyRow | undefined => rows.find((r) => r.id === id) ?? rows.find((r) => r.id === `${id}'`);
   const t0 = rows.find((r) => (r.id === 'T0' || r.id === "T0'") && r.observed === 'SPONSORED_OK' && r.ok);
@@ -169,12 +178,12 @@ export async function runVerify(dir: string, rpc: Rpc, sponsorOverride?: Hex): P
   }
   const gates = [
     { name: 'frozen plan.json matches the ledger sha256', ok: planShaOk, detail: ledger.planSha256 },
-    { name: 'the plan was frozen before the first own tx was included', ok: freezeOk, detail: freezeDetail },
+    { name: 'the plan\'s recorded freeze time precedes the first own tx (a consistency check of two clocks, not independent proof)', ok: freezeOk, detail: freezeDetail },
     { name: 'the run was not stopped by a systemic sponsor error', ok: !ledger.blocked, detail: ledger.blocked ?? 'not blocked' },
     { name: 'Account B control tx: sponsored, included, status 1', ok: !!t0, detail: t0 ? `${t0.id} ${t0.hash}` : 'none' },
     { name: '>= 2 boundary cases with confirmed receipts (T1 and T6 are the guaranteed pair; an included T2/T5 decline also counts)', ok: includedBoundary.length >= 2, detail: includedBoundary.map((r) => `${r.id}=${r.observed}`).join(', ') || 'none' },
-    { name: 'every own block reconciles (MATCHED) or is explained', ok: bv.length > 0 && bv.every((b) => b.verdict === 'MATCHED' || b.verdict === 'PARTIAL_DEBIT'), detail: bv.map((b) => `${b.block}:${b.verdict}`).join(' ') || 'no blocks' },
-    { name: 'every recorded tx matches the frozen expectation', ok: rows.length > 0 && rows.every((r) => r.ok), detail: `${rows.filter((r) => r.ok).length}/${rows.length}` },
+    { name: 'every own block reconciles (MATCHED) or is explained', ok: bv.length > 0 && bv.every((b) => (b.verdict === 'MATCHED' || b.verdict === 'PARTIAL_DEBIT') && b.budgetOk), detail: (bv.map((b) => `${b.block}:${b.verdict}${b.budgetOk ? '' : ' (budget book open)'}`).join(' ') || 'no blocks') },
+    { name: 'every recorded tx matches the frozen expectation', ok: rows.length > 0 && rows.every((r) => r.ok) && coverage.length === 0, detail: `${rows.filter((r) => r.ok).length}/${rows.length}${coverage.length ? `; ${coverage.join('; ')}` : ''}` },
     { name: 'no replay misses', ok: misses.length === 0, detail: misses.length ? `${misses.length} miss(es)` : '0' },
   ];
   return { rows, blockVerdicts: bv, gates, planShaOk, ok: gates.every((g) => g.ok), misses };
