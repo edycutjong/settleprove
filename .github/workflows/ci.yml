@@ -1,0 +1,32 @@
+name: CI
+
+# The same commands a reviewer runs, on a machine that is not the builder's: build, the unit tests, and the offline
+# reproduce (every committed output re-rendered from evidence/rpc-cache, byte for byte, no network, no keys).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm test
+      - name: Offline reproduce (7 byte-for-byte comparisons)
+        run: scripts/reproduce.sh offline
