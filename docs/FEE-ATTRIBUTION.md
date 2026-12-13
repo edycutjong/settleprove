@@ -51,4 +51,4 @@ Every row also carries an evidence tier: `VERIFIED` (observed directly: receipt 
 
 - Whether the sponsor's policy was right. `willPay` is a contract the sponsor wrote; `audit` reports what it did.
 - Anything about a block the node no longer serves state for (the verdict says so: basis `RECEIPT_ONLY` or `UNOBSERVABLE`).
-- Mainnet. Atlantic Testnet, one client version.
+- Mainnet. Atlantic Testnet, one RPC endpoint (its `web3_clientVersion`, stamped in `SUBMISSION_PROOF.md`, reads `portal/1.0.0`, which may be a gateway in front of the node, so the node version is not known).

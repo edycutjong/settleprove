@@ -11,6 +11,7 @@
 
   <br/>
 
+  [![CI](https://github.com/edycutjong/settleprove/actions/workflows/ci.yml/badge.svg)](https://github.com/edycutjong/settleprove/actions/workflows/ci.yml)
   ![Node](https://img.shields.io/badge/Node_22.12+-339933?style=flat&logo=node.js&logoColor=white)
   ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)
   ![viem](https://img.shields.io/badge/viem_2.x-1E1E1E?style=flat)
@@ -24,6 +25,18 @@
 ## 📸 See it in Action
 
 Real output, nothing edited. Every number below is in `evidence/` and re-renders byte for byte offline (see [Getting Started](#-getting-started)).
+
+**The same call, sized two ways, offline** (`audit --tx` with the two hashes; the full per-tx paragraphs print above this, cut here):
+
+```text
+$ node dist/cli.js audit --tx 0x1dd67d816308961aca3fdcdf2b371b6a2c86f2d081bbb5c5013aad1751a5c417 0xcb7d98f3657dac3b35e24c697c41bd42bdde3043b9e89fcee62fcab346012f65 --replay evidence/rpc-cache
+reservation vs settlement
+  Same call, same 34_266_000_000_000 wei settled: 534_770_000_000_000 wei of quota debited (tx
+  0x1dd67d81, gas limit 53477 x fee cap 10_000_000_000 wei) versus 75_386_000_000_000 wei (tx
+  0xcb7d98f3, 37693 x 2_000_000_000 wei): 7.1x less quota for the same work.
+
+audit --tx: 2 tx, 2 attributed with no findings, 0 with findings
+```
 
 **One transaction** (`audit --tx`, the reviewer mode; the Account B control tx, block 34,483,699, [explorer](https://atlantic.pharosscan.xyz/tx/0xa4075c6a1f2d0089d44d5c71cbe90d308795e9d721eab625da415cdb76341185)):
 
@@ -47,7 +60,9 @@ budget book   reserved by sponsored txs 58_176_152_000_000_000  vs  their fee ob
 | starter-kit default sizing | 53,477 x 10 gwei | 534,770,000,000,000 wei | 34,266,000,000,000 wei | 15.6x |
 | `settleprove size` output | 37,693 x 2 gwei | 75,386,000,000,000 wei | 34,266,000,000,000 wei | 2.2x |
 
-Same call, same gas settled, 7.1x less quota debited. The sponsor's own `checkPayment` approves both sizings.
+Same call, same gas settled, 7.1x less quota debited. The sponsor's own `checkPayment` approves both sizings. The 7.1x is two levers multiplied: gas limit 53,477 to 37,693 (1.42x; `size` bisects the smallest gas limit at which the call succeeds with `payer` set, plus a 10% margin) and fee cap 10 to 2 gwei (5x; `size` uses 2x the base fee, clamped to the registry's `maxGasPriceOf`, 20 gwei here). The unused reservation is not credited back: A's remaining budget still read 19_293_458_000_000_000 wei at block 34,546,374, about 62,600 blocks after A's last send, the same as right after the run ([`evidence/refund-check.txt`](evidence/refund-check.txt)).
+
+**Expected versus discrepancy.** Approved txs, the vault charge and the reservation rule all behave as documented (`expected`). One row does not: a sponsor decline (T2, T5) was **included** with status 0 and paid by the sender, which the sponsored-transaction proposal says "MUST NOT be included in a valid block" (a `discrepancy` against the proposal) and the starter kit README describes as normal (`expected` against the kit). Each row and its source: [`docs/FINDINGS.md`](docs/FINDINGS.md).
 
 ## 💡 The Problem & Solution
 
@@ -95,7 +110,7 @@ Arrows show data flow, not imports: `engine.ts` calls `classify.ts` and `reconci
 
 ## 🏆 Pharos Integration
 
-Track 2, Preflight Guard / Diagnostics / Pool Monitor (CLI). The contract surface it reads on Atlantic Testnet (chain id 688689):
+Track 2, Preflight Guard, Diagnostics, or Pool Monitor (SDK / CLI). The contract surface it reads on Atlantic Testnet (chain id 688689):
 
 | what | address / value |
 |---|---|
@@ -109,7 +124,7 @@ Starter kit: [code-tsao/pharos-sponsored-tx-challenge-starter-kit](https://githu
 
 ## ⛓️ Live Deployment
 
-No wallet needed anywhere to audit: every `audit` and `prove --verify` read is a public call. Only the author's own boundary run spent testnet PHRS, from the two assigned accounts, inside a quota cap fixed before the first send.
+No wallet needed anywhere to audit: every `audit` and `prove --verify` read is a public call. Only the author's own boundary run spent testnet PROS, from the two assigned accounts, inside a quota cap fixed before the first send.
 
 The boundary run (blocks 34,483,699 to 34,483,730, one transaction per block; the plan's recorded freeze time precedes the first send, a local-clock vs chain-clock consistency check, and its sha256 matches the send ledger). All seven blocks reconcile `MATCHED`, all rows `VERIFIED`. Full table with explorer links: [`SUBMISSION_PROOF.md`](SUBMISSION_PROOF.md).
 
@@ -140,7 +155,7 @@ What the two real ranges say (`evidence/audit-pinned-window.txt`, `evidence/audi
 | Codec anchors | EIP test vector plus 7 real Atlantic hashes, `cast` agrees 7/7 |
 | Quota spent by the author | within the caps in `src/prove/budget.ts`: 6 sponsored + 1 direct send, A reserved 706,542,000,000,000 wei and B 75,386,000,000,000 wei of quota; per-send rows in `evidence/send-ledger.json`, per-account budgets in `SUBMISSION_PROOF.md` |
 
-### Attacks defeated
+### Fail-closed invariants (each has a test)
 
 | control | why it matters | test |
 |---|---|---|
@@ -154,11 +169,11 @@ What the two real ranges say (`evidence/audit-pinned-window.txt`, `evidence/audi
 
 ### Honest limits (6)
 
-1. Atlantic Testnet only, one client version (`web3_clientVersion` is stamped in `SUBMISSION_PROOF.md`), one sponsor. Nothing here speaks for mainnet.
+1. Atlantic Testnet only, one RPC endpoint (its `web3_clientVersion`, stamped in `SUBMISSION_PROOF.md`, reads `portal/1.0.0`, which may be a gateway in front of the node, so the node version is not known), one sponsor. Nothing here speaks for mainnet.
 2. Declines emit no log, so a range `audit` sees them only inside blocks that also hold a `QuotaReserved`. Name other blocks with `audit --blocks N,M`; `audit --tx` reads any hash.
 3. Function names of the sponsor and registry (`willPay`, `checkPayment`, `lockedBalanceOf`, `remainingBudgetWei`, `granted`) are INFERRED from the kit's published ABIs and confirmed by selector and live call results. They are not from a Pharos-published spec.
 4. A `VERIFIED` decline says who paid (the sender's balance equation closed), not why the sponsor declined: the node does not expose the reason.
-5. The tool did not watch for a later refund of the unused quota. It reports what was debited at block N and in the post-run snapshot (block 34,483,732).
+5. Refund of the unused quota: none seen. A's remaining budget read the same 19_293_458_000_000_000 wei in the post-run snapshot (block 34,483,732) and at block 34,546,374 ([`evidence/refund-check.txt`](evidence/refund-check.txt)); `audit` itself reports what was debited at block N and does not watch for a later credit.
 6. Traces are off on the endpoint, so "no registry write seen" means none in the block's transactions or logs, not none at all. A block where another transaction might write the vault is reported `NOT_RECONCILABLE`, not matched.
 
 The documentation-versus-chain rows and DX friction found while building are in [`docs/FINDINGS.md`](docs/FINDINGS.md) and [`docs/DX-NOTES.md`](docs/DX-NOTES.md).
@@ -184,13 +199,15 @@ Live, against the chain:
 node dist/cli.js audit --tx 0xHASH [0xHASH ...]                       # who paid, quota debited, why
 node dist/cli.js audit --from-block N --to-block M                    # vault vs receipts over a range (roughly 8 to 9 requests per activity block)
 node dist/cli.js audit --blocks N,M                                   # exactly these blocks (e.g. to see declines)
-node dist/cli.js size --sender 0x.. --target 0x.. --data 0x..         # smallest safe reservation, checked with the sponsor's own checkPayment
+node dist/cli.js size --sender 0x.. --target 0x.. --data 0x..         # smallest succeeding gas + 10%, fee cap 2x base fee; checked with the sponsor's checkPayment (live only)
 npm run verify-boundaries                                             # re-read and re-classify the committed boundary hashes
 ```
 
 `--ci` prints JSONL. Exit codes: `0` clean, `1` a finding, `2` usage, RPC or replay-cache error. Nothing is sent unless you pass a send flag to `prove`; `prove` with no flags is a dry run.
 
-**Reproduce with fresh accounts.** Export `PHAROS_ADDR_A` and `PHAROS_ADDR_B` (public addresses) and run `node dist/cli.js prove` for the preflight and dry-run plan. The keyless `prove --verify evidence` and `prove --proof evidence` re-read the committed run. Sending your own boundary run needs `PHAROS_KEY_A` and `PHAROS_KEY_B` (the private keys of the two addresses, set in the environment or a local `.env`, never committed; see `.env.example`) and is the only mutating path (`prove --broadcast`, refused a second time without `--force`, with per-account quota caps in `src/prove/budget.ts`).
+**Verify this submission (keyless).** `scripts/reproduce.sh offline` (no network), `node dist/cli.js prove --verify evidence --replay evidence/rpc-cache` (offline, 0 live requests) and `npm run verify-boundaries` (the same gates, re-read live) check the committed run. Nothing to set.
+
+**Reproduce with your own accounts.** The boundary run needs two accounts granted on the sponsor with quota budget, and native PROS on A (A pays its own declined txs). Export `PHAROS_ADDR_A` and `PHAROS_ADDR_B` (public addresses) and run `node dist/cli.js prove`: a read-only preflight and dry-run plan. With addresses that are not granted it exits 1 and says why, one `PROBLEM:` line each (not granted on the sponsor, zero native balance, `run(1)` cannot be sized without budget); that is the expected answer for a fresh wallet, not a crash. Sending needs `PHAROS_KEY_A` and `PHAROS_KEY_B` in the process environment (the CLI never reads a `.env` file: `set -a; source ./my.env; set +a`, names in `.env.example`, never committed) and is the only mutating path (`prove --broadcast`, refused a second time without `--force`, with per-account quota caps in `src/prove/budget.ts`).
 
 **For agents:** [`SKILL.md`](SKILL.md) maps each question to its command, with the exit paths.
 

@@ -1,0 +1,7 @@
+# LIVE, keyless (dry-run preflight; nothing signed or sent). Read 2026-12-13T06:54Z.
+$ PHAROS_ADDR_A=0xcde6760ad0b4ff52bcf626a35299c6808d935e57 PHAROS_ADDR_B=0x3C7f88Bd88b7b0e52AdcCa7AA15c62bBD23c9910 node dist/cli.js prove | sed -n 2,6p
+reviewer preflight (read-only, block 34546374, sponsor 0xfa219F1493D5ee63cEbC266327E40F0A299D431B)
+  account  granted  remaining budget (wei)      nonce  native balance (wei)
+  A        true       19_293_458_000_000_000      7  19_886_765_000_000_000
+  B        true        9_924_614_000_000_000      2  19_979_000_000_000_000
+  worst-case sender-paid fees of the plan: A 255_750_000_000_000 wei, B 0 wei
