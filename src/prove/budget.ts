@@ -67,6 +67,8 @@ export function checkNonceDeltas(baseline: NonceBaseline, now: NonceBaseline): s
   const dA = Number(now.A - baseline.A);
   const dB = Number(now.B - baseline.B);
   const out: string[] = [];
+  // a nonce below the baseline means the baseline is not this chain state: refuse rather than read it as headroom
+  if (dA < 0 || dB < 0) out.push(`nonce below the baseline snapshot (A ${dA}, B ${dB}): the baseline does not describe this chain state`);
   if (dA > CAPS.nonceDeltaA) out.push(`A nonce moved ${dA} since the baseline snapshot (cap ${CAPS.nonceDeltaA})`);
   if (dB > CAPS.nonceDeltaB) out.push(`B nonce moved ${dB} since the baseline snapshot (cap ${CAPS.nonceDeltaB})`);
   if (dA + dB > CAPS.nonceDeltaTotal) out.push(`A+B nonce delta ${dA + dB} > cap ${CAPS.nonceDeltaTotal}`);

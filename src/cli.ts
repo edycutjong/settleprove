@@ -5,6 +5,7 @@
  */
 import { parseArgs } from 'node:util';
 import { writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { CHALLENGE_SPONSOR, Chain, REGISTRY_DEFAULT } from './chain.js';
 import { runAudit } from './engine.js';
 import { pairLine, renderTxAudit, reservationPair, runTxAudit, txJsonl, wrap } from './txmode.js';
@@ -178,7 +179,7 @@ async function main(argv: string[]): Promise<number> {
   const [cmd, ...rest] = argv;
   if (cmd === undefined) { console.error(HELP); return 2; }
   if (cmd === '--help' || cmd === '-h') { console.log(HELP); return 0; }
-  if (cmd === '--version' || cmd === '-v') { console.log('0.1.0'); return 0; }
+  if (cmd === '--version' || cmd === '-v') { console.log((createRequire(import.meta.url)('../package.json') as { version: string }).version); return 0; }
   try {
     if (cmd === 'audit') return await cmdAudit(rest);
     if (cmd === 'size') return await (await import('./size-cli.js')).cmdSize(rest);

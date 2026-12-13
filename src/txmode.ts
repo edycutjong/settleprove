@@ -235,6 +235,8 @@ export function renderTxAudit(a: TxAudit): string[] {
     o.push(`  position   block ${a.row.block} index ${a.row.index}  type ${a.row.type}  status ${a.row.status}  sponsor ${addrShort(a.sponsor!)} (${a.sponsorSource})`);
     o.push(`  verdict    ${a.row.verdict}  tier ${a.row.tier}  |  block ${a.block.block}: ${a.block.verdict ?? a.block.basis}`);
     o.push(...wrap(`answer     ${answerLine(a.row, a.sponsor!, a.block)}`, 2).map((l, i) => (i === 0 ? l : `  ${' '.repeat(11)}${l.trimStart()}`)));
+    // the engine's own caveats (open equation, computed price, misparse) are printed, never kept only in JSONL
+    if (a.row.notes.length) o.push(...wrap(`notes      ${a.row.notes.join('; ')}`, 2).map((l, i) => (i === 0 ? l : `  ${' '.repeat(11)}${l.trimStart()}`)));
     o.push('');
     for (const line of a.paragraph) o.push(...wrap(line, 2));
   } else {
