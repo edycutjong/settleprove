@@ -11,7 +11,7 @@
 
   <br/>
 
-  ![Node](https://img.shields.io/badge/Node_20+-339933?style=flat&logo=node.js&logoColor=white)
+  ![Node](https://img.shields.io/badge/Node_22.12+-339933?style=flat&logo=node.js&logoColor=white)
   ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)
   ![viem](https://img.shields.io/badge/viem_2.x-1E1E1E?style=flat)
   ![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=flat&logo=vitest&logoColor=white)
@@ -86,7 +86,7 @@ Arrows show data flow, not imports: `engine.ts` calls `classify.ts` and `reconci
 
 | layer | choice |
 |---|---|
-| Runtime | Node 20+, TypeScript, plain CLI (`settleprove audit | size | prove`), no frontend |
+| Runtime | Node 22.12+ (the vitest 5 floor; `.nvmrc` pins 22), TypeScript, plain CLI (`settleprove audit | size | prove`), no frontend |
 | Chain access | [viem](https://viem.sh) 2.x for RLP, keccak256 and secp256k1 recover; raw `eth_sendRawTransaction` for type `0x53` (viem has no native `0x53`) |
 | Event topics and selectors | derived from signatures at load time (`src/abi.ts`), never pasted constants |
 | Tx codec | an independent type-`0x53` codec (`src/codec53.ts`), anchored to the EIP test vector and to seven real Atlantic hashes cross-checked with `cast to-rlp` and `cast keccak` (`evidence/cast-crosscheck.json`) |
@@ -134,7 +134,7 @@ What the two real ranges say (`evidence/audit-pinned-window.txt`, `evidence/audi
 
 | metric | value |
 |---|---|
-| Tests | 145 passing across 10 files (`npm test`; output in `evidence/test-run.txt`) |
+| Tests | 155 passing across 11 files (`npm test`; output in `evidence/test-run.txt`); CI runs them plus the offline reproduce on Node 22 and 24 |
 | Offline reproduction | `scripts/reproduce.sh offline`: every committed output re-rendered from `evidence/rpc-cache` and compared byte for byte, 7 comparisons, all `IDENTICAL` (`evidence/reproduce-offline.txt`; an earlier network-blocked run is in `evidence/replay-cmp.txt`) |
 | Independent recompute | `scripts/recompute-block.mjs` recomputes sampled blocks from raw RPC without the engine (`evidence/recompute-check-*.txt`) |
 | Codec anchors | EIP test vector plus 7 real Atlantic hashes, `cast` agrees 7/7 |
@@ -167,7 +167,7 @@ The documentation-versus-chain rows and DX friction found while building are in 
 
 ### Prerequisites
 
-Node 20+. No keys and no wallet for any read command. `PHAROS_RPC_URL` is optional (default: the public Atlantic endpoint, about 500 requests per 5 minutes, which this client throttles to 450).
+Node 22.12+ (`nvm use` reads `.nvmrc`). No keys and no wallet for any read command. `PHAROS_RPC_URL` is optional (default: the public Atlantic endpoint, about 500 requests per 5 minutes, which this client throttles to 450).
 
 ### Installation
 
@@ -194,21 +194,32 @@ npm run verify-boundaries                                             # re-read 
 
 **For agents:** [`SKILL.md`](SKILL.md) maps each question to its command, with the exit paths.
 
+**As a library.** The read-only engine is importable (`src/index.ts`; nothing exported signs or sends):
+
+```ts
+import { Rpc, Chain, runAudit, runTxAudit, CHALLENGE_SPONSOR, REGISTRY_DEFAULT } from 'settleprove';
+const rpc = new Rpc({ url: 'https://atlantic.dplabs-internal.com' });
+const res = await runAudit({ chain: new Chain(rpc), sponsor: CHALLENGE_SPONSOR, registry: REGISTRY_DEFAULT, from: 34256218, to: 34256300 });
+console.log(res.summary.matched, res.summary.cleanStatement);
+```
+
+Install from GitHub: `npm install github:edycutjong/settleprove` (its `prepare` script compiles `dist/` on install).
+
 ## 🧪 Testing & CI
 
 ```bash
-npm test                 # builds, then vitest: 145 tests, offline
+npm test                 # builds, then vitest: 155 tests, offline
 npm run typecheck
 scripts/reproduce.sh offline
 ```
 
-There is no CI workflow in this repo yet: the checks above are the ones to run, and the offline reproduce passes with the network blocked (see Engineering Rigor).
+CI (`.github/workflows/ci.yml`) runs exactly these on every push, on Node 22 and 24, with no keys and no network access needed by the reproduce step. `test/claims.test.ts` pins the branches the committed evidence does not reach: a decline is "paid by the sender" only when its balance equation closed, an unpriced row never prints `= 0 wei`, an empty range is never "reconciled", and an RPC refusal is never read as a revert.
 
 ## 📁 Project Structure
 
 ```text
-src/        cli.ts, engine.ts, classify.ts, reconcile.ts, report.ts, codec53.ts, rpc.ts, chain.ts, sizer.ts, txmode.ts, prove/
-test/       vitest suites (10 files) plus synthetic fixtures
+src/        index.ts (library entry), cli.ts, engine.ts, classify.ts, reconcile.ts, report.ts, codec53.ts, rpc.ts, chain.ts, sizer.ts, txmode.ts, prove/
+test/       vitest suites (11 files) plus synthetic fixtures
 scripts/    reproduce.sh, recompute-block.mjs, cast-crosscheck.mjs, probe-isolation.mjs, kill-tests/
 evidence/   committed outputs, rpc-cache for offline replay, send-ledger.json, snapshots
 docs/       FEE-ATTRIBUTION, FINDINGS, DX-NOTES, BOUNDARY-COVERAGE, VS-STARTER-KIT

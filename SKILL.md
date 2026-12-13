@@ -10,7 +10,7 @@ Reconciles three books for a Pharos sponsor (the SponsorRegistry vault, each sen
 ## Setup (once)
 
 ```
-npm ci && npm run build        # Node 20+; no global install, no npx package
+npm ci && npm run build        # Node 22.12+ (vitest 5 needs it; `.nvmrc`); no global install, no npx package
 ```
 
 Environment (names only; the CLI reads the process environment, never a `.env` file):
@@ -43,7 +43,7 @@ Cost: a live range audit makes about 8 requests per activity block and the publi
 - Identity: `audit --tx` re-derives the hash and sender from the RPC's own fields; `VERIFIED` means exactly that, and an `UNOBSERVABLE` identity is reported as a finding.
 - The vault claim is premise-qualified: no registry write seen in the block's txs or logs, traces are off. Function names (`willPay`, `checkPayment`, ...) follow the starter kit's published ABI (`abi/contracts.json`).
 
-Exit codes. `0` clean. `1` a finding: `audit`, an `UNEXPLAINED` block or a budget-book mismatch (`--strict` also: a doc-vs-chain row); `audit --tx`, a hash not cleanly attributed (outside the sponsor's books, `UNRESOLVED`, `UNEXPLAINED` block, budget mismatch, identity not `VERIFIED`); `prove --verify` / `--proof`, a failed gate; `prove` dry run, a predictor mismatch, a cap breach or a preflight problem; `size`, no sizing exists (the call fails with `payer` even at the sponsor's gas cap) or the base fee exceeds the fee cap clamped to `maxGasPriceOf` (a `REFUSED:` line); `prove --broadcast` / `--no-send`, a refused send or a blocked ledger. `2` usage error (including a missing or mismatched signing key), RPC error, replay-cache miss, or a `--tx` hash the node does not have, has not included yet, or could not be read.
+Exit codes. `0` clean (an `audit` range with no sponsor activity exits 0 with basis `NO_ACTIVITY` and claims nothing). `1` a finding: `audit`, an `UNEXPLAINED` block or a budget-book mismatch (also one next to a same-block sponsor admin call) (`--strict` also: a doc-vs-chain row); `audit --tx`, a hash not cleanly attributed (outside the sponsor's books, `UNRESOLVED`, `UNEXPLAINED` block, budget mismatch, identity not `VERIFIED`); `prove --verify` / `--proof`, a failed gate; `prove` dry run, a predictor mismatch, a cap breach or a preflight problem; `size`, no sizing exists (the call fails with `payer` even at the sponsor's gas cap) or the base fee exceeds the fee cap clamped to `maxGasPriceOf` (a `REFUSED:` line); `prove --broadcast` / `--no-send`, a refused send or a blocked ledger. `2` usage error (including a missing or mismatched signing key), RPC error, replay-cache miss, or a `--tx` hash the node does not have, has not included yet, or could not be read.
 
 ## Safety rules for an agent
 

@@ -14,8 +14,8 @@
  RUN  v5.1.2 <repo>
 
 
- Test Files  10 passed (10)
-      Tests  145 passed (145)
-   Start at  11:39:31
-   Duration  6.12s (tests 78%, import 20%, transform 2%)
+ Test Files  11 passed (11)
+      Tests  155 passed (155)
+   Start at  13:09:12
+   Duration  6.21s (tests 80%, import 18%, transform 2%)
 
