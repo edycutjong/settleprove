@@ -76,10 +76,15 @@ async function succeeds(rpc: Rpc, body: Record<string, unknown>, block: string):
     await rpc.call('eth_call', [body, block]);
     return true;
   } catch (e) {
-    if (e instanceof RpcError) return false;
+    // only an execution failure (revert / out of gas) is a "no" from the bisection; a request the node refused
+    // (bad params, unknown method, rate limit) says nothing about the call and must not be read as a revert
+    if (e instanceof RpcError && !NOT_EXECUTION.has(e.code)) return false;
     throw e;
   }
 }
+
+/** JSON-RPC codes that mean the request itself was refused, not that the call ran and failed. */
+const NOT_EXECUTION = new Set([-32700, -32600, -32601, -32602, -32005]);
 
 /** Smallest gas at which the call succeeds, or null when it fails even at `hi` (it reverts regardless of gas). */
 export async function bisectMinGas(rpc: Rpc, spec: CallSpec, sponsor: Hex, maxFee: bigint, block: string, lo = 21_000n, hi = 300_000n): Promise<{ gas: bigint; probes: number } | null> {
@@ -143,7 +148,7 @@ export async function computeSize(rpc: Rpc, inp: SizeInput): Promise<SizePlan> {
   const maxGasLimitPerTx = await rd(SELECTORS.maxGasLimitPerTx);
   const registry = `0x${(await rpc.call<string>('eth_call', [{ to: inp.sponsor, data: SELECTORS.registry }, block])).slice(-40)}` as Hex;
   const maxGasPriceWei = big(await rpc.call<string>('eth_call', [{ to: registry, data: `${SELECTORS.maxGasPriceOf}${pad32(inp.sponsor)}` }, block]));
-  const nonce = big(await rpc.call<string>('eth_getTransactionCount', [inp.sender, 'latest'], { unpinned: true }));
+  const nonce = big(await rpc.call<string>('eth_getTransactionCount', [inp.sender, block])); // same block as checkPayment
 
   // ours: fee lever first (the bisection needs a fee cap), then the gas lever
   let fee = ceilMul(baseFee, pm(inp.k), 1000n);
@@ -163,7 +168,8 @@ export async function computeSize(rpc: Rpc, inp: SizeInput): Promise<SizePlan> {
     if (oursGas > hi) oursGas = hi;
   } else notes.push(`the call fails with payer at gas ${hi} (revert regardless of gas): nothing to size; the numbers below are for the kit-default only`);
 
-  // kit default (read from the kit source in P1a): maxFee = max(1 gwei, eth_gasPrice, baseFee + tip); gas = ceil(estimate x 1.2) or 150,000
+  // kit default (lib/gas_sizer.mjs at 9e5d8d65): maxFee = max(defaultMaxFeeGwei 1 gwei, eth_gasPrice, baseFee + defaultTipGwei);
+  // config.atlantic.json sets the tip to 0, so baseFee + tip = baseFee; gas = ceil(estimate x 1.2) or fallbackGasLimit 150,000
   let est: bigint | null = null;
   try {
     est = big(await rpc.call<string>('eth_estimateGas', [{ ...payerCall(spec, inp.sponsor, hi, fee) }, block]));

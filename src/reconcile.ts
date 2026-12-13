@@ -119,6 +119,10 @@ export function solveSenderEquation(sender: string, txs: RpcTx[], receipts: Map<
   };
 }
 
+/** A decline's "the sender paid N wei" is a claim only when the sender balance equation closed on a receipt price (tier VERIFIED). */
+export const declinePaymentProved = (r: TxRow): boolean =>
+  r.verdict === 'DECLINED_SENDER_PAID' && r.tier === 'VERIFIED' && r.senderChargeWei !== null && (r.feeFormula === 'gasUsed' || r.feeFormula === 'gasLimit');
+
 /** Apply the solved equation to a sender's rows: measured charge, formula and the tier upgrade/downgrade of the spec. */
 export function applyEquation(rows: TxRow[], eq: SenderEquation | null): void {
   for (const r of rows) {
@@ -158,9 +162,11 @@ export interface Summary {
   owedZeroBlocks: number;
   receiptOnlyBlocks: number;
   unobservableBlocks: number;
-  /** over MATCHED + PARTIAL_DEBIT blocks with basis SETTLEMENT_RECONCILED */
+  /** over MATCHED blocks with basis SETTLEMENT_RECONCILED (so the two are equal by construction when every counted block matched) */
   sumChargedWei: bigint;
   sumOwedWei: bigint;
+  /** owed minus charged over PARTIAL_DEBIT blocks (the EIP short-vault rule: the vault paid what it held), stated, never folded in */
+  partialShortfallWei: bigint;
   unexplainedResidualWei: bigint;
   sumReservedSponsoredWei: bigint;
   sumFeeObligationWei: bigint;
@@ -170,6 +176,8 @@ export interface Summary {
   outcomes: { SPONSORED_OK: number; APPROVED_TARGET_REVERTED: number; DECLINED_SENDER_PAID: { verified: number; inferred: number }; RESERVED_WITHOUT_SPONSORED_TX: number; UNRESOLVED: number };
   tiers: { VERIFIED: number; INFERRED: number; UNOBSERVABLE: number };
   discrepancies: { unexplainedBlocks: number; budgetRows: number; docVsChainRows: number };
+  /** budget mismatches in blocks where the sponsor also received an admin call: not counted as discrepancies, never certified clean */
+  adminBlockBudgetRows: number;
   /** true only when the "0 wei unexplained" statement is allowed (architecture.md) */
   cleanStatement: boolean;
   cleanBlockers: string[];
@@ -185,11 +193,13 @@ export function summarize(p: { sponsor: Hex; from: number | null; to: number | n
   const direct = rows.filter((r) => r.verdict === 'RESERVED_WITHOUT_SPONSORED_TX');
   const decl = rows.filter((r) => r.verdict === 'DECLINED_SENDER_PAID');
   const settled = blocks.filter((b) => b.basis === 'SETTLEMENT_RECONCILED');
-  const counted = settled.filter((b) => b.verdict === 'MATCHED' || b.verdict === 'PARTIAL_DEBIT');
+  const counted = settled.filter((b) => b.verdict === 'MATCHED');
+  const partial = settled.filter((b) => b.verdict === 'PARTIAL_DEBIT');
   const priced = approved.filter((r) => r.feeObligationWei !== null);
   const sumReserved = priced.reduce((a, r) => a + (r.reservedWei ?? 0n), 0n);
   const sumObl = priced.reduce((a, r) => a + (r.feeObligationWei ?? 0n), 0n);
   const budgetRows = blocks.reduce((a, b) => a + b.budgetDeltas.filter((d) => d.ok === false && !b.sponsorAdminTx).length, 0);
+  const adminBlockBudgetRows = blocks.reduce((a, b) => a + b.budgetDeltas.filter((d) => d.ok === false && b.sponsorAdminTx).length, 0);
   const unexplained = blocks.filter((b) => b.verdict === 'UNEXPLAINED');
   const tiers = { VERIFIED: 0, INFERRED: 0, UNOBSERVABLE: 0 };
   for (const r of rows) tiers[r.tier]++;
@@ -199,6 +209,7 @@ export function summarize(p: { sponsor: Hex; from: number | null; to: number | n
   if (blocks.some((b) => b.verdict !== null && b.verdict !== 'MATCHED' && b.verdict !== 'PARTIAL_DEBIT')) blockers.push('a block is NOT_RECONCILABLE or UNEXPLAINED');
   if (unresolved > 0) blockers.push('an UNRESOLVED tx row');
   if (budgetRows > 0) blockers.push('a budget-book discrepancy');
+  if (adminBlockBudgetRows > 0) blockers.push('a budget mismatch in a block with a sponsor admin call (may be the admin changing the budget)');
   if (blocks.some((b) => b.budgetDeltas.some((d) => d.ok === null))) blockers.push('a budget could not be read');
   if (blocks.length === 0) blockers.push('no activity block was reconciled');
   let top: Summary['topRatioRow'] = null;
@@ -226,6 +237,7 @@ export function summarize(p: { sponsor: Hex; from: number | null; to: number | n
     unobservableBlocks: blocks.filter((b) => b.basis === 'UNOBSERVABLE').length,
     sumChargedWei: counted.filter((b) => b.owedWei > 0n).reduce((a, b) => a + (b.chargedWei ?? 0n), 0n),
     sumOwedWei: counted.filter((b) => b.owedWei > 0n).reduce((a, b) => a + b.owedWei, 0n),
+    partialShortfallWei: partial.reduce((a, b) => a + (b.owedWei - (b.chargedWei ?? 0n)), 0n),
     unexplainedResidualWei: unexplained.reduce((a, b) => a + (b.residualWei! < 0n ? -b.residualWei! : b.residualWei!), 0n),
     sumReservedSponsoredWei: sumReserved,
     sumFeeObligationWei: sumObl,
@@ -242,6 +254,7 @@ export function summarize(p: { sponsor: Hex; from: number | null; to: number | n
     tiers,
     // one doc-vs-chain row: the bundled EIP text says a declined tx MUST NOT be included; the chain includes it
     discrepancies: { unexplainedBlocks: unexplained.length, budgetRows, docVsChainRows: decl.length > 0 ? 1 : 0 },
+    adminBlockBudgetRows,
     cleanStatement: blockers.length === 0,
     cleanBlockers: blockers,
     scopeSender: p.scopeSender ?? null,

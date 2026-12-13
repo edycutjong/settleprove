@@ -59,7 +59,8 @@ export function checkCaps(sends: CapSend[]): CapReport {
   return { ok: violations.length === 0, violations, counts, reservedWei };
 }
 
-export interface NonceBaseline { A: bigint; B: bigint; C: bigint }
+/** C is null when the baseline snapshot did not record account C (then its nonce is not compared). */
+export interface NonceBaseline { A: bigint; B: bigint; C: bigint | null }
 
 /** Chain-derived guard (used by the send path, unit-tested here): nonce deltas since the earliest snapshot for these accounts (a reviewer's accounts have their own). */
 export function checkNonceDeltas(baseline: NonceBaseline, now: NonceBaseline): string[] {
@@ -69,6 +70,6 @@ export function checkNonceDeltas(baseline: NonceBaseline, now: NonceBaseline): s
   if (dA > CAPS.nonceDeltaA) out.push(`A nonce moved ${dA} since the baseline snapshot (cap ${CAPS.nonceDeltaA})`);
   if (dB > CAPS.nonceDeltaB) out.push(`B nonce moved ${dB} since the baseline snapshot (cap ${CAPS.nonceDeltaB})`);
   if (dA + dB > CAPS.nonceDeltaTotal) out.push(`A+B nonce delta ${dA + dB} > cap ${CAPS.nonceDeltaTotal}`);
-  if (now.C !== baseline.C) out.push('account C sent a transaction since the baseline snapshot');
+  if (baseline.C !== null && now.C !== null && now.C !== baseline.C) out.push('account C sent a transaction since the baseline snapshot');
   return out;
 }

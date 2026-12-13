@@ -33,10 +33,28 @@ export function quotaEvents(logs: RpcLog[], sponsor: string): QuotaReservedEvent
   return out;
 }
 
+/** Count logs from the sponsor that carry the QuotaReserved topic but do not decode (wrong topic count or data length).
+ * They are never dropped silently: a row with one is UNRESOLVED, never a decline concluded from "no QuotaReserved". */
+export function malformedQuotaLogs(logs: RpcLog[], sponsor: string): number {
+  let n = 0;
+  for (const l of logs) {
+    if (!sameAddr(l.address, sponsor) || l.topics[0]?.toLowerCase() !== QUOTA_RESERVED_TOPIC.toLowerCase()) continue;
+    if (l.topics.length !== 3 || l.data.replace(/^0x/, '').length !== 128) n++;
+  }
+  return n;
+}
+
+/** Receipt status as a quantity: 0x0 / 0x1 in any valid hex form; anything else is null (the row is not classified on it). */
+export function receiptStatus(raw: string): 0 | 1 | null {
+  if (!/^0x[0-9a-fA-F]+$/.test(raw)) return null;
+  const v = BigInt(raw);
+  return v === 1n ? 1 : v === 0n ? 0 : null;
+}
+
 /** effectiveGasPrice from the receipt, or computed from the block base fee and the tx's fee caps (tier INFERRED). */
 export function effectivePrice(tx: RpcTx, receipt: RpcReceipt, baseFee: bigint | null): { price: bigint; source: 'receipt' | 'computed' } | null {
   if (receipt.effectiveGasPrice !== undefined) return { price: big(receipt.effectiveGasPrice), source: 'receipt' };
-  if (baseFee !== null && tx.maxFeePerGas !== undefined) {
+  if (baseFee !== null && tx.maxFeePerGas !== undefined && tx.maxPriorityFeePerGas !== undefined) {
     const tip = big(tx.maxPriorityFeePerGas);
     const room = big(tx.maxFeePerGas) - baseFee;
     return { price: baseFee + (tip < room ? tip : room), source: 'computed' };
@@ -50,11 +68,13 @@ export function classifyTx(tx: RpcTx, receipt: RpcReceipt, block: number, ctx: C
   const is53 = tx.type.toLowerCase() === '0x53';
   const named = is53 && sameAddr(tx.payer, ctx.sponsor);
   const events = quotaEvents(receipt.logs, ctx.sponsor);
-  if (!named && events.length === 0) return null;
+  const malformed = malformedQuotaLogs(receipt.logs, ctx.sponsor);
+  if (!named && events.length === 0 && malformed === 0) return null;
 
   const notes: string[] = [];
   const price = effectivePrice(tx, receipt, ctx.baseFeePerGas);
-  const status: 0 | 1 = receipt.status.toLowerCase() === '0x1' ? 1 : 0;
+  const statusQty = receiptStatus(receipt.status);
+  const status: 0 | 1 = statusQty ?? 0;
   const gasUsed = big(receipt.gasUsed);
   let tier: TxRow['tier'] = 'VERIFIED';
   let priceTier: TxRow['tier'] = 'VERIFIED'; // applies only to rows whose verdict needs the price (approved sponsored txs)
@@ -73,7 +93,14 @@ export function classifyTx(tx: RpcTx, receipt: RpcReceipt, block: number, ctx: C
   let verdict: TxRow['verdict'];
   let reservedWei: bigint | null;
   let remainingWei: bigint | null;
-  if (named && mine.length > 0 && mine.length === events.length) {
+  if (statusQty === null || malformed > 0) {
+    verdict = 'UNRESOLVED';
+    reservedWei = reserved(events);
+    remainingWei = lastRemaining(events);
+    if (statusQty === null) notes.push(`receipt status ${receipt.status} is not 0 or 1`);
+    if (malformed > 0) notes.push(`${malformed} QuotaReserved log(s) from the sponsor do not decode (topic count or data length)`);
+    tier = 'UNOBSERVABLE';
+  } else if (named && mine.length > 0 && mine.length === events.length) {
     verdict = status === 1 ? 'SPONSORED_OK' : 'APPROVED_TARGET_REVERTED';
     reservedWei = reserved(mine);
     remainingWei = lastRemaining(mine);

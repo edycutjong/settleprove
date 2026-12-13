@@ -104,11 +104,15 @@ export async function runVerify(dir: string, rpc: Rpc, sponsorOverride?: Hex): P
           if (tx.type?.toLowerCase() === '0x53') {
             const id = await verifyRpcIdentity(tx);
             identity = id.tier === 'VERIFIED' ? 'VERIFIED' : `UNOBSERVABLE (${id.reason ?? 'unknown'})`;
+            if (id.tier === 'VERIFIED' && id.constraintViolations.length) notes.push(`EIP field constraint violated: ${id.constraintViolations.join('; ')}`);
           } else {
             const r = await identity1559(tx as unknown as Record<string, unknown>);
             identity = r.ok ? 'VERIFIED' : `UNOBSERVABLE (${r.note})`;
           }
           if (f && !sameAddr(tx.from, f.sender)) notes.push(`sender ${tx.from} differs from the frozen plan's ${f.sender}`);
+          // the control row must be Account B's, by the frozen plan AND by the chain (the gate below is named after it)
+          if (base === 'T0' && f && f.account !== 'B') notes.push(`the frozen plan marks ${s.id} as account ${f.account}, not B`);
+          if (base === 'T0' && !sameAddr(tx.from, ledger.accounts.B)) notes.push(`sender ${tx.from} is not Account B ${ledger.accounts.B}`);
           if (tx.hash?.toLowerCase() !== s.hash!.toLowerCase()) notes.push('RPC hash differs from the ledger hash');
         }
         const row = rowByHash.get(s.hash!.toLowerCase());
@@ -116,7 +120,10 @@ export async function runVerify(dir: string, rpc: Rpc, sponsorOverride?: Hex): P
         const allowed = expected.split('|').map((x) => x.trim());
         ok = row !== undefined && allowed.includes(observed) && identity.startsWith('VERIFIED') && notes.length === 0;
         if (row) notes.push(`fee obligation ${row.feeObligationWei !== null ? groupWei(row.feeObligationWei) : 'n/a'} wei, reserved ${row.reservedWei !== null ? groupWei(row.reservedWei) : 'n/a'} wei, tier ${row.tier}`);
-      } catch (e) { notes.push(`read failed: ${(e as Error).message}`); }
+      } catch (e) {
+        if (e instanceof ReplayMiss) misses.push(`eth_getTransactionByHash ${s.hash}`);
+        notes.push(`read failed: ${(e as Error).message}`);
+      }
     } else if (s.state === 'not_included') {
       try {
         const tx = await rpc.call<unknown>('eth_getTransactionByHash', [s.hash], { unpinned: true });

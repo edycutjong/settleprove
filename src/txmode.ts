@@ -6,6 +6,7 @@
 import { Chain, CHALLENGE_SPONSOR, REGISTRY_DEFAULT } from './chain.js';
 import { verifyRpcIdentity, type RpcTx53 } from './codec53.js';
 import { runAudit } from './engine.js';
+import { declinePaymentProved } from './reconcile.js';
 import { identity1559 } from './prove/verify.js';
 import { ReplayMiss, RpcError, type Rpc } from './rpc.js';
 import type { BlockRecord, Hex, TxRow } from './types.js';
@@ -58,7 +59,9 @@ export function answerLine(row: TxRow, sponsor: Hex): string {
       return `paid by the sponsor ${P} | quota debited ${groupWei(r)} wei${x ? ` (${x}x the ${groupWei(o)} wei that settled)` : ''} | ${row.verdict === 'SPONSORED_OK' ? 'approved, call succeeded' : 'approved, call reverted'}`;
     }
     case 'DECLINED_SENDER_PAID':
-      return `paid by the sender ${S}${row.senderChargeWei !== null ? ` (${groupWei(row.senderChargeWei)} wei)` : ''} | quota debited none | no sponsor approval observed (no QuotaReserved)`;
+      return declinePaymentProved(row)
+        ? `paid by the sender ${S} (${groupWei(row.senderChargeWei!)} wei) | quota debited none | no sponsor approval observed (no QuotaReserved)`
+        : `sender payment not established (${row.senderChargeWei === null ? 'charge not measured' : 'balance equation open'}) | quota debited none | no sponsor approval observed (no QuotaReserved)`;
     case 'RESERVED_WITHOUT_SPONSORED_TX':
       return `paid by the sender ${S} (its own gas) | quota debited ${groupWei(row.reservedWei ?? 0n)} wei | direct call to the sponsor, no sponsored tx behind it`;
     default:
@@ -91,11 +94,18 @@ export function explainRow(row: TxRow, block: BlockRecord, sponsorIn: Hex): stri
       out.push(`Who paid: the sponsor ${P} is the fee payer (the tx's payer field names it and a QuotaReserved log from it carries this sender and nonce)${row.verdict === 'APPROVED_TARGET_REVERTED' ? '. The target call reverted, but the sponsor had approved the tx, so it still reserved quota and the vault still owes the fee' : ''}.`
         + (row.senderBalanceDeltaWei !== null ? ` The sender ${S} paid no fee: its native balance moved ${groupWei(row.senderBalanceDeltaWei)} wei across the block.` : ' The sender\'s native balance was not readable, so "the sender paid nothing" is not claimed.'));
       out.push(`Quota debited: ${groupWei(r)} wei, the reservation (QuotaReserved.reservedWei)${cap !== null ? `; gasLimit ${row.gasLimit} x maxFeePerGas ${groupWei(row.maxFeePerGas ?? 0n)} wei = ${groupWei(cap)} wei, ${cap === r ? 'which equals the reservation' : 'which does NOT equal the reservation'}` : ''}. ${budgetRead}`);
-      out.push(`Fee obligation: gasUsed ${row.gasUsed} x effectiveGasPrice ${groupWei(row.effectiveGasPrice)} wei (${row.effectiveGasPriceSource}) = ${groupWei(o)} wei, so ${x !== null ? `${x}x` : 'n/a'} as much quota was debited as the vault was charged. Only the obligation leaves the vault; the quota is debited the reservation (the ${groupWei(r > o ? r - o : 0n)} wei difference is not credited back by block ${row.block}).`);
+      if (row.feeObligationWei === null || row.effectiveGasPriceSource === 'unavailable') out.push(`Fee obligation: not established (effective gas price ${row.effectiveGasPriceSource}), so no settlement amount and no reserved-vs-settled gap is claimed.`);
+      else out.push(`Fee obligation: gasUsed ${row.gasUsed} x effectiveGasPrice ${groupWei(row.effectiveGasPrice)} wei (${row.effectiveGasPriceSource}) = ${groupWei(o)} wei, so ${x !== null ? `${x}x` : 'n/a'} as much quota was debited as the vault was charged. Only the obligation leaves the vault; the quota is debited the reservation (the ${groupWei(r > o ? r - o : 0n)} wei difference is not credited back by block ${row.block}).`);
       out.push(`Vault: ${vault}`);
       break;
     }
     case 'DECLINED_SENDER_PAID':
+      if (!declinePaymentProved(row)) {
+        out.push(`Who paid: not established. The tx names the sponsor ${P} as payer but no QuotaReserved log from the sponsor exists for it, so no sponsor approval is observed. The tx was included with status 0 and used the sender's nonce, but the sender's balance equation ${row.senderChargeWei === null ? 'could not be read' : 'does not close for the block'}, so no fee amount is attributed to ${S}.`);
+        out.push(`Quota debited: none, so the sender's budget at the sponsor is unchanged by this tx. ${budgetRead}`);
+        out.push(`Vault: this tx does not touch it and the vault book excludes it. For the block as a whole, ${vault}`);
+        break;
+      }
       out.push(`Who paid: the sender ${S}. The tx names the sponsor ${P} as payer but no QuotaReserved log from the sponsor exists for it, so no sponsor approval is observed (the node's reason for the failure is not exposed). The tx was included with status 0 and used the sender's nonce.`
         + (row.senderChargeWei !== null ? ` The sender's balance moved ${groupWei(row.senderBalanceDeltaWei ?? 0n)} wei across the block, which the balance equation attributes as ${groupWei(row.senderChargeWei)} wei of fee (${row.feeFormula === 'neither' ? 'gasUsed x price; the equation is open' : `${row.feeFormula} x ${groupWei(row.effectiveGasPrice)} wei`}).` : ' The charge was not measured.'));
       out.push(`Quota debited: none, so the sender's budget at the sponsor is unchanged by this tx. ${budgetRead}`);
@@ -118,7 +128,9 @@ export function reservationPair(audits: TxAudit[]): { high: TxRow; low: TxRow } 
   const rows = audits.map((a) => a.row).filter((r): r is TxRow => !!r && r.verdict === 'SPONSORED_OK' && r.reservedWei !== null && r.feeObligationWei !== null);
   let best: { high: TxRow; low: TxRow } | null = null;
   for (const a of rows) for (const b of rows) {
-    if (a === b || !sameAddr(a.sender, b.sender) || a.input.toLowerCase() !== b.input.toLowerCase() || a.feeObligationWei !== b.feeObligationWei) continue;
+    // "same call, same work": same sender, target and calldata, and the same gasUsed at the same price (so the same fee settled)
+    if (a === b || !sameAddr(a.sender, b.sender) || a.to === null || b.to === null || !sameAddr(a.to, b.to) || a.input.toLowerCase() !== b.input.toLowerCase()
+      || a.gasUsed !== b.gasUsed || a.effectiveGasPrice !== b.effectiveGasPrice || a.feeObligationWei !== b.feeObligationWei) continue;
     if (a.reservedWei! > b.reservedWei! && (!best || a.reservedWei! - b.reservedWei! > best.high.reservedWei! - best.low.reservedWei!)) best = { high: a, low: b };
   }
   return best;
@@ -153,9 +165,12 @@ export async function runTxAudit(p: { rpc: Rpc; hashes: Hex[]; sponsor?: Hex; re
     if (!tx.blockNumber) { a.state = 'PENDING'; a.reasons.push('not included yet (no block number)'); continue; }
     if ((tx.type ?? '').toLowerCase() === '0x53') {
       const id = await verifyRpcIdentity(tx);
+      const cv = id.tier === 'VERIFIED' ? id.constraintViolations : [];
       a.identity = id.tier === 'VERIFIED'
-        ? { tier: 'VERIFIED', detail: `hash and sender re-derived from the RPC's own fields (sender ${tx.from}, payer ${tx.payer})` }
+        ? { tier: 'VERIFIED', detail: `hash and sender re-derived from the RPC's own fields (sender ${tx.from}, payer ${tx.payer})${cv.length ? `; EIP field constraints violated: ${cv.join('; ')}` : ''}` }
         : { tier: 'UNOBSERVABLE', detail: id.reason ?? 'could not re-derive' };
+      // VERIFIED means the hash and sender re-derive; a violated EIP field constraint is reported as its own finding
+      if (cv.length) a.reasons.push(`EIP field constraint violated: ${cv.join('; ')}`);
     } else if ((tx.type ?? '').toLowerCase() === '0x2') {
       const r = await identity1559(tx as unknown as Record<string, unknown>);
       a.identity = r.ok ? { tier: 'VERIFIED', detail: `type 0x2: ${r.note} (sender ${tx.from})` } : { tier: 'UNOBSERVABLE', detail: r.note };
@@ -195,7 +210,7 @@ export async function runTxAudit(p: { rpc: Rpc; hashes: Hex[]; sponsor?: Hex; re
     if (row.verdict === 'UNRESOLVED') a.reasons.push('UNRESOLVED: who paid could not be established');
     if (blk.verdict === 'UNEXPLAINED') a.reasons.push(`block ${blk.block} is UNEXPLAINED (vault residual ${groupWei(blk.residualWei ?? 0n)} wei, unconfirmed: run scripts/recompute-block.mjs)`);
     const bd = blk.budgetDeltas.find((d) => sameAddr(d.sender, row.sender));
-    if (bd && bd.ok === false) a.reasons.push('budget-book mismatch for the sender in this block');
+    if (bd && bd.ok === false) a.reasons.push(`budget-book mismatch for the sender in this block${blk.sponsorAdminTx ? ' (the sponsor also received an admin call in this block, which may have changed the budget)' : ''}`);
   }
   for (const a of audits) a.clean = a.state === 'ATTRIBUTED' && a.reasons.length === 0;
   misses.sort();

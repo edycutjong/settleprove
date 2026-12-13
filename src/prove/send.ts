@@ -130,7 +130,7 @@ export function earliestBaseline(runsDir: string, a: Hex, b: Hex): { path: strin
     if (j.accounts.A?.address.toLowerCase() === a.toLowerCase() && j.accounts.B?.address.toLowerCase() === b.toLowerCase()) {
       return {
         path: f,
-        baseline: { A: BigInt(j.accounts.A.nonce), B: BigInt(j.accounts.B.nonce), C: BigInt(j.accounts.C?.nonce ?? 0) },
+        baseline: { A: BigInt(j.accounts.A.nonce), B: BigInt(j.accounts.B.nonce), C: j.accounts.C ? BigInt(j.accounts.C.nonce) : null },
         remaining: { A: BigInt(j.accounts.A.remainingBudgetWei), B: BigInt(j.accounts.B.remainingBudgetWei) },
       };
     }
@@ -139,7 +139,7 @@ export function earliestBaseline(runsDir: string, a: Hex, b: Hex): { path: strin
 }
 
 async function snapshot(rpc: Rpc, env: PlanEnv, label: string): Promise<Record<string, unknown>> {
-  const head = Number(big(await rpc.call<string>('eth_blockNumber', [])));
+  const head = Number(big(await rpc.call<string>('eth_blockNumber', [], { unpinned: true })));
   const block = hexq(BigInt(head));
   const accounts: Record<string, unknown> = {};
   for (const [k, a] of [['A', env.A], ['B', env.B], ...(env.C ? [['C', env.C] as const] : [])] as const) {
@@ -245,7 +245,7 @@ export async function runSends(o: SendOpts): Promise<SendResult> {
     const nowNonce: NonceBaseline = {
       A: acct === 'A' ? nonce + 1n : await readNonce(env.A),
       B: acct === 'B' ? nonce + 1n : await readNonce(env.B),
-      C: env.C ? await readNonce(env.C) : (base?.baseline.C ?? 0n),
+      C: env.C ? await readNonce(env.C) : (base?.baseline.C ?? null),
     };
     if (base) {
       const nv = checkNonceDeltas(base.baseline, nowNonce);
@@ -354,7 +354,7 @@ export async function runSends(o: SendOpts): Promise<SendResult> {
     say(`  ${display} included block ${bn} status ${status} -> ${observed}  https://atlantic.pharosscan.xyz/tx/${cur.hash}`);
     // next send only after the head has advanced at least one block past this inclusion
     for (let i = 0; i < 60; i++) {
-      const h = Number(big(await rpc.call<string>('eth_blockNumber', [])));
+      const h = Number(big(await rpc.call<string>('eth_blockNumber', [], { unpinned: true })));
       if (h > bn) break;
       await sleep(1000);
     }

@@ -4,7 +4,7 @@
  * lives only in `header()`, which the CLI sends to stderr so stdout is byte-identical between a live run and `--replay`.
  */
 import type { BlockRecord, Hex, TxRow } from './types.js';
-import type { Summary } from './reconcile.js';
+import { declinePaymentProved, type Summary } from './reconcile.js';
 import { addrShort, groupWei, jsonReplacer, ratio1dp, short } from './util.js';
 
 export interface Style { color: boolean }
@@ -76,9 +76,9 @@ function rowNote(r: TxRow): string | null {
     case 'APPROVED_TARGET_REVERTED':
       return `${who}: the call reverted (receipt status 0) but the sponsor had approved it: ${groupWei(r.reservedWei ?? 0n)} wei reserved, vault still owes ${groupWei(r.feeObligationWei ?? 0n)} wei`;
     case 'DECLINED_SENDER_PAID': {
-      const how = r.senderChargeWei !== null
-        ? `${who} paid ${groupWei(r.senderChargeWei)} wei (${r.feeFormula === 'neither' ? 'gasUsed x price, equation open' : `${r.feeFormula} x ${groupWei(r.effectiveGasPrice)} wei`})`
-        : `${who} was the fee payer (charge not measured)`;
+      const how = declinePaymentProved(r)
+        ? `${who} paid ${groupWei(r.senderChargeWei!)} wei (${r.feeFormula} x ${groupWei(r.effectiveGasPrice)} wei)`
+        : `${who}: sender payment not established (${r.senderChargeWei === null ? 'charge not measured' : 'balance equation open'})`;
       return `${how}: included with status 0, no QuotaReserved from the sponsor; the vault book excludes it`;
     }
     case 'RESERVED_WITHOUT_SPONSORED_TX':
@@ -123,10 +123,10 @@ export function footer(s: Summary, st: Style): string[] {
   const o = s.outcomes;
   const declined = o.DECLINED_SENDER_PAID.verified + o.DECLINED_SENDER_PAID.inferred;
   const outcomes = `outcomes      ${o.SPONSORED_OK} SPONSORED_OK  ${o.APPROVED_TARGET_REVERTED} APPROVED_TARGET_REVERTED  ${declined} DECLINED_SENDER_PAID (${o.DECLINED_SENDER_PAID.verified} VERIFIED / ${o.DECLINED_SENDER_PAID.inferred} INFERRED)  ${o.RESERVED_WITHOUT_SPONSORED_TX} RESERVED_WITHOUT_SPONSORED_TX  ${o.UNRESOLVED} UNRESOLVED${declined + o.RESERVED_WITHOUT_SPONSORED_TX > 0 ? '   (declines and direct willPay are documented by the brief/kit)' : ''}`;
-  const other = `other blocks  ${s.partialDebit} PARTIAL_DEBIT (charged < owed by the EIP short-vault rule)  |  ${s.notReconcilable} NOT_RECONCILABLE (same-block vault write)  |  ${s.owedZeroBlocks} owed = 0 blocks (no sponsored fee: direct willPay and/or declines only)`;
+  const other = `other blocks  ${s.partialDebit} PARTIAL_DEBIT (charged < owed by the EIP short-vault rule${s.partialDebit > 0 ? `: ${groupWei(s.partialShortfallWei)} wei owed but not paid by the drained vault, not in the vault book above` : ''})  |  ${s.notReconcilable} NOT_RECONCILABLE (same-block vault write)  |  ${s.owedZeroBlocks} owed = 0 blocks (no sponsored fee: direct willPay and/or declines only)`;
   const d = s.discrepancies;
-  const disc = `discrepancies ${d.unexplainedBlocks} UNEXPLAINED blocks${d.unexplainedBlocks ? ' (unconfirmed: run scripts/recompute-block.mjs)' : ''}  ${d.budgetRows} budget-book rows  ${d.docVsChainRows} doc-vs-chain rows (EIP text vs node behaviour)`;
-  const scope = s.scopeSender ? ` scope: only blocks where ${short(s.scopeSender, 6)} reserved quota were read, so the books above cover those blocks only;` : '';
+  const disc = `discrepancies ${d.unexplainedBlocks} UNEXPLAINED blocks${d.unexplainedBlocks ? ' (unconfirmed: run scripts/recompute-block.mjs)' : ''}  ${d.budgetRows} budget-book rows${s.adminBlockBudgetRows > 0 ? ` (+${s.adminBlockBudgetRows} in blocks with a sponsor admin call, not counted)` : ''}  ${d.docVsChainRows} doc-vs-chain rows (EIP text vs node behaviour)`;
+  const scope = s.scopeSender ? ` scope: only blocks where ${short(s.scopeSender, 6)} reserved quota were read, so the books above cover those blocks only and their totals include every sponsored tx in them, not only this sender's;` : '';
   const cov = `coverage      ${s.blocksScanned} blocks scanned, ${s.activityBlocks} with sponsor activity;${scope} declines outside activity blocks not scanned (name their blocks with --blocks N,M); tiers (per tx row): ${s.tiers.VERIFIED} VERIFIED ${s.tiers.INFERRED} INFERRED ${s.tiers.UNOBSERVABLE} UNOBSERVABLE`;
   const t = s.topRatioRow;
   const next = t && t.to

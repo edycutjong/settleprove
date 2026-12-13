@@ -12,6 +12,7 @@ import { Rpc } from './rpc.js';
 import { Usage, isAddr, rpcLabel } from './common.js';
 import { blockLine, budgetLines, footer, header, jsonl, layout, ledgerHeader, rowLine } from './report.js';
 import type { Hex } from './types.js';
+import { sameAddr } from './util.js';
 
 const HELP = `settleprove - read-only fee-attribution reconciler for Pharos type-0x53 sponsored transactions
 
@@ -47,10 +48,13 @@ async function cmdAudit(argv: string[]): Promise<number> {
     strict: true,
     allowPositionals: true,
   });
-  const sponsor = (v.sponsor ?? process.env.PHAROS_SPONSOR ?? CHALLENGE_SPONSOR) as string;
-  if (!isAddr(sponsor)) throw new Usage('--sponsor must be a 20-byte hex address');
-  const registry = (v.registry ?? REGISTRY_DEFAULT) as string;
-  if (!isAddr(registry)) throw new Usage('--registry must be a 20-byte hex address');
+  const sponsorIn = (v.sponsor ?? process.env.PHAROS_SPONSOR ?? CHALLENGE_SPONSOR) as string;
+  if (!isAddr(sponsorIn)) throw new Usage('--sponsor must be a 20-byte hex address');
+  const registryIn = (v.registry ?? REGISTRY_DEFAULT) as string;
+  if (!isAddr(registryIn)) throw new Usage('--registry must be a 20-byte hex address');
+  // the known addresses are always requested in one spelling, so any casing of them hits the committed replay cache
+  const sponsor = sameAddr(sponsorIn, CHALLENGE_SPONSOR) ? CHALLENGE_SPONSOR : sponsorIn;
+  const registry = sameAddr(registryIn, REGISTRY_DEFAULT) ? REGISTRY_DEFAULT : registryIn;
   if (positionals.length && !v.tx?.length) throw new Usage(`unexpected argument "${positionals[0]}" (hashes go after --tx)`);
   if (v.tx?.length) return await cmdAuditTx(v, [...v.tx, ...positionals], sponsor, registry);
   if (v.sender !== undefined && !isAddr(v.sender)) throw new Usage('--sender must be a 20-byte hex address');
@@ -92,8 +96,11 @@ async function cmdAudit(argv: string[]): Promise<number> {
   }
 
   const s = res.summary;
-  const basis = res.blocks.every((b) => b.basis === 'SETTLEMENT_RECONCILED') ? 'SETTLEMENT_RECONCILED'
-    : res.blocks.some((b) => b.basis === 'SETTLEMENT_RECONCILED') ? 'MIXED (see block lines)' : res.blocks.length === 0 ? 'SETTLEMENT_RECONCILED' : 'RECEIPT_ONLY';
+  // an empty range reconciled nothing: say so ([].every() is true, so this check comes first)
+  const basis = res.blocks.length === 0 ? 'NO_ACTIVITY (no QuotaReserved from this sponsor in the range)'
+    : res.blocks.every((b) => b.basis === 'SETTLEMENT_RECONCILED') ? 'SETTLEMENT_RECONCILED'
+    : res.blocks.some((b) => b.basis === 'SETTLEMENT_RECONCILED') ? 'MIXED (see block lines)'
+    : res.blocks.every((b) => b.basis === 'UNOBSERVABLE') ? 'UNOBSERVABLE' : 'RECEIPT_ONLY';
   const lines = jsonl(res.rows, res.blocks, s);
   if (v.jsonl) writeFileSync(v.jsonl, lines.join('\n') + '\n');
   if (!v.ci) process.stderr.write(header({ sponsor, from: s.from, to: s.to, basis, rpcHost: rpcLabel(rpcUrl), live: rpc.stats.liveRequests, hits: rpc.stats.cacheHits, replay }) + '\n');
@@ -116,7 +123,8 @@ async function cmdAudit(argv: string[]): Promise<number> {
     out.push(...footer(s, st));
     process.stdout.write(out.join('\n') + '\n');
   }
-  if (s.discrepancies.unexplainedBlocks > 0 || s.discrepancies.budgetRows > 0) return 1;
+  // a budget mismatch next to a sponsor admin call is still a finding (it may be the admin's change; `audit --tx` agrees)
+  if (s.discrepancies.unexplainedBlocks > 0 || s.discrepancies.budgetRows > 0 || s.adminBlockBudgetRows > 0) return 1;
   if (v.strict && s.discrepancies.docVsChainRows > 0) return 1;
   return 0;
 }

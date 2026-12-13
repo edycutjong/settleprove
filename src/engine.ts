@@ -36,11 +36,13 @@ export interface AuditResult {
 async function pool<T, R>(items: T[], n: number, fn: (x: T, i: number) => Promise<R>, tick?: () => void): Promise<R[]> {
   const out = new Array<R>(items.length);
   let next = 0;
+  let failed = false; // after the first throw, the other workers stop taking items (no further RPC load)
   const worker = async (): Promise<void> => {
     for (;;) {
+      if (failed) return;
       const i = next++;
       if (i >= items.length) return;
-      out[i] = await fn(items[i]!, i);
+      try { out[i] = await fn(items[i]!, i); } catch (e) { failed = true; throw e; }
       tick?.();
     }
   };
