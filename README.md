@@ -24,7 +24,7 @@
 
 ## 📸 See it in Action
 
-Real output, nothing edited. Every number below is in `evidence/` and re-renders byte for byte offline (see [Getting Started](#-getting-started)).
+Real output, nothing edited. Every number below is in `evidence/` and re-renders byte for byte offline (see [Getting Started](#-getting-started)), except the no-refund read at block 34,546,374, a live keyless read recorded in `evidence/refund-check.txt`.
 
 **The same call, sized two ways, offline** (`audit --tx` with the two hashes; the full per-tx paragraphs print above this, cut here):
 
@@ -207,7 +207,7 @@ npm run verify-boundaries                                             # re-read 
 
 **Verify this submission (keyless).** `scripts/reproduce.sh offline` (no network), `node dist/cli.js prove --verify evidence --replay evidence/rpc-cache` (offline, 0 live requests) and `npm run verify-boundaries` (the same gates, re-read live) check the committed run. Nothing to set.
 
-**Reproduce with your own accounts.** The boundary run needs two accounts granted on the sponsor with quota budget, and native PROS on A (A pays its own declined txs). Export `PHAROS_ADDR_A` and `PHAROS_ADDR_B` (public addresses) and run `node dist/cli.js prove`: a read-only preflight and dry-run plan. With addresses that are not granted it exits 1 and says why, one `PROBLEM:` line each (not granted on the sponsor, zero native balance, `run(1)` cannot be sized without budget); that is the expected answer for a fresh wallet, not a crash. Sending needs `PHAROS_KEY_A` and `PHAROS_KEY_B` in the process environment (the CLI never reads a `.env` file: `set -a; source ./my.env; set +a`, names in `.env.example`, never committed) and is the only mutating path (`prove --broadcast`, refused a second time without `--force`, with per-account quota caps in `src/prove/budget.ts`).
+**Reproduce with your own accounts.** The boundary run needs two accounts granted on the sponsor with quota budget, and native PROS on A (A pays its own declined txs). Export `PHAROS_ADDR_A` and `PHAROS_ADDR_B` (public addresses) and run `node dist/cli.js prove`: a read-only preflight and dry-run plan. With addresses that are not granted it exits 1 and says why, with `PROBLEM:` lines: not granted on the sponsor (one per account), `run(1)` cannot be sized (it fails with `payer` even at the gas cap), and, if A's native balance is below the plan's worst-case sender-paid fees, a line saying so (B pays no fees in the plan); that is the expected answer for a fresh wallet, not a crash. Sending needs `PHAROS_KEY_A` and `PHAROS_KEY_B` in the process environment (the CLI never reads a `.env` file: `set -a; source ./my.env; set +a`, names in `.env.example`, never committed) and is the only mutating path (`prove --broadcast`, refused a second time without `--force`, with per-account quota caps in `src/prove/budget.ts`).
 
 **For agents:** [`SKILL.md`](SKILL.md) maps each question to its command, with the exit paths.
 
