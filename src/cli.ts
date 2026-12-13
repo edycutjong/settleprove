@@ -166,7 +166,9 @@ async function cmdAuditTx(v: { sponsor?: string; rpc?: string; 'cache-dir'?: str
 
 function parseBlock(x: string, flag: string): number {
   if (!/^\d+$/.test(x.trim())) throw new Usage(`${flag} must be a decimal block number`);
-  return Number(x.trim());
+  const n = Number(x.trim());
+  if (!Number.isSafeInteger(n)) throw new Usage(`${flag} is out of range`);
+  return n;
 }
 
 async function main(argv: string[]): Promise<number> {

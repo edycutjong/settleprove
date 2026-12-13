@@ -208,6 +208,7 @@ export async function runTxAudit(p: { rpc: Rpc; hashes: Hex[]; sponsor?: Hex; re
     if (a.identity && a.identity.tier !== 'VERIFIED') a.reasons.push(`identity ${a.identity.tier}: ${a.identity.detail}`);
     a.paragraph = explainRow(row, blk, a.sponsor!);
     if (row.verdict === 'UNRESOLVED') a.reasons.push('UNRESOLVED: who paid could not be established');
+    if (row.verdict === 'DECLINED_SENDER_PAID' && !declinePaymentProved(row)) a.reasons.push('declined, but the sender payment is not established (balance equation open or unread)');
     if (blk.verdict === 'UNEXPLAINED') a.reasons.push(`block ${blk.block} is UNEXPLAINED (vault residual ${groupWei(blk.residualWei ?? 0n)} wei, unconfirmed: run scripts/recompute-block.mjs)`);
     const bd = blk.budgetDeltas.find((d) => sameAddr(d.sender, row.sender));
     if (bd && bd.ok === false) a.reasons.push(`budget-book mismatch for the sender in this block${blk.sponsorAdminTx ? ' (the sponsor also received an admin call in this block, which may have changed the budget)' : ''}`);
@@ -242,6 +243,8 @@ export function txJsonl(a: TxAudit): string {
     kind: 'txaudit', hash: a.hash, state: a.state, identity: a.identity, sponsor: a.sponsor, sponsorSource: a.sponsorSource, txType: a.txType,
     block: r?.block ?? null, index: r?.index ?? null, status: r?.status ?? null, verdict: r?.verdict ?? null, tier: r?.tier ?? null,
     sender: r?.sender ?? null, payer: r?.payer ?? null,
+    // provenance: a machine reader can tell a measured charge from an assumed one
+    feeFormula: r?.feeFormula ?? null, effectiveGasPriceSource: r?.effectiveGasPriceSource ?? null, paymentProved: r ? (r.verdict === 'DECLINED_SENDER_PAID' ? declinePaymentProved(r) : null) : null, notes: r?.notes ?? [],
     gasLimit: r ? r.gasLimit.toString() : null, maxFeePerGas: r?.maxFeePerGas?.toString() ?? null, gasUsed: r ? r.gasUsed.toString() : null, effectiveGasPrice: r ? r.effectiveGasPrice.toString() : null,
     feeObligationWei: r?.feeObligationWei?.toString() ?? null, reservedWei: r?.reservedWei?.toString() ?? null, senderChargeWei: r?.senderChargeWei?.toString() ?? null, senderBalanceDeltaWei: r?.senderBalanceDeltaWei?.toString() ?? null,
     blockVerdict: a.block?.verdict ?? null, blockBasis: a.block?.basis ?? null, chargedWei: a.block?.chargedWei?.toString() ?? null, owedWei: a.block?.owedWei?.toString() ?? null,
