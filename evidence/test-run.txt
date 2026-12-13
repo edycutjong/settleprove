@@ -11,11 +11,11 @@
 > vitest run
 
 
- RUN  v5.1.2 /Users/edycu/Hackathon/others/pharos-gasless-bounty-2026/settleprove/build
+ RUN  v5.1.2 <repo>
 
 
  Test Files  10 passed (10)
       Tests  145 passed (145)
-   Start at  17:51:35
-   Duration  5.51s (tests 82%, import 16%, transform 1%)
+   Start at  11:39:31
+   Duration  6.12s (tests 78%, import 20%, transform 2%)
 
