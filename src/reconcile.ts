@@ -7,6 +7,7 @@ import type {
   BlockRecord, BlockVerdict, BudgetDelta, FeeFormula, Hex, QuotaReservedEvent, RpcReceipt, RpcTx, Tier, TxRow, WriteCandidate,
 } from './types.js';
 import { big, ratio1dp, sameAddr } from './util.js';
+import { receiptStatus } from './classify.js';
 
 /** Per-block vault verdict for one sponsor. `vaultBefore`/`vaultAfter` are `lockedBalanceOf` at N-1 and N (null = unreadable). */
 export function reconcileBlock(p: {
@@ -85,7 +86,7 @@ export function solveSenderEquation(sender: string, txs: RpcTx[], receipts: Map<
     const r = receipts.get(t.hash.toLowerCase());
     if (!r) return null;
     const is53 = t.type.toLowerCase() === '0x53';
-    const status1 = r.status.toLowerCase() === '0x1';
+    const status1 = receiptStatus(r.status) === 1; // one status parser for the whole engine
     if (status1) values += big(t.value);
     const row = rowsByHash.get(t.hash.toLowerCase());
     const sponsoredByUs = row && (row.verdict === 'SPONSORED_OK' || row.verdict === 'APPROVED_TARGET_REVERTED');
@@ -132,6 +133,7 @@ export function applyEquation(rows: TxRow[], eq: SenderEquation | null): void {
       continue;
     }
     r.senderBalanceDeltaWei = eq.deltaWei;
+    r.senderEquationClosed = eq.closed;
     const charge = eq.charges.get(r.hash.toLowerCase());
     if (charge !== undefined) {
       r.senderChargeWei = charge;

@@ -186,3 +186,55 @@ describe('round-2 review, second pass', () => {
     expect(cut.gates.find((g) => g.name.startsWith('every recorded tx'))!.detail).toContain('T2 missing from the ledger');
   });
 });
+
+describe('round-3 review (arch, second pass)', () => {
+  it('an unreadable status is null and never printed as "reverted"', async () => {
+    const bad = classifyTx(tx(), receipt({ status: '0x2' }), 1, ctx)!;
+    expect(bad.status).toBeNull();
+    const blk = (await audit()).blocks[0]!;
+    expect(explainRow({ ...bad, block: blk.block }, blk, CHALLENGE_SPONSOR)[0]).toContain('no readable receipt status');
+  });
+
+  it('non-hex QuotaReserved data is counted as malformed (UNRESOLVED), not thrown', () => {
+    const r = classifyTx(tx(), receipt({ status: '0x0', logs: [qrLog({ data: ('0x' + 'zz'.repeat(64)) as Hex })] }), 1, ctx)!;
+    expect(r.verdict).toBe('UNRESOLVED');
+  });
+
+  it('"the sender paid no fee" needs a closed sender equation', async () => {
+    const r = await audit();
+    const ok = r.rows.find((x) => x.verdict === 'SPONSORED_OK' && x.senderBalanceDeltaWei !== null)!;
+    const blk = r.blocks.find((b) => b.block === ok.block)!;
+    expect(explainRow(ok, blk, CHALLENGE_SPONSOR).join(' ')).toContain('paid no fee');
+    const open = { ...ok, senderEquationClosed: false };
+    const t = explainRow(open, blk, CHALLENGE_SPONSOR).join(' ');
+    expect(t).not.toContain('paid no fee');
+    expect(t).toContain('does not close');
+  });
+
+  it('"settled" is said only for a MATCHED block', async () => {
+    const r = await audit();
+    const ok = r.rows.find((x) => x.verdict === 'SPONSORED_OK')!;
+    const blk = r.blocks.find((b) => b.block === ok.block)!;
+    expect(answerLine(ok, CHALLENGE_SPONSOR, blk)).toContain('that settled');
+    const nr = { ...blk, verdict: 'NOT_RECONCILABLE' as const };
+    expect(answerLine(ok, CHALLENGE_SPONSOR, nr)).toContain('vault settlement not reconciled');
+    expect(explainRow(ok, nr, CHALLENGE_SPONSOR).join(' ')).not.toContain('as the vault was charged');
+  });
+
+  it('a refused code is not an execution failure even if its message mentions gas', () => {
+    expect(isExecutionFailure(new RpcError(-32005, 'limit exceeded: out of gas budget'))).toBe(false);
+    expect(isExecutionFailure(new RpcError(-32000, 'execution reverted'))).toBe(true);
+  });
+
+  it('a skipped planned row fails verification unless the frozen plan allowed SKIPPED', async () => {
+    const ev = join(import.meta.dirname, '..', 'evidence');
+    const dir = mkdtempSync(join(tmpdir(), 'sp-skip-'));
+    cpSync(join(ev, 'plan.json'), join(dir, 'plan.json'));
+    const ledger = JSON.parse(readFileSync(join(ev, 'send-ledger.json'), 'utf8'));
+    ledger.sends = ledger.sends.map((x: { id: string }) => (x.id === 'T4' ? { id: 'T4', state: 'skipped', hash: null, reason: 'test' } : x));
+    writeFileSync(join(dir, 'send-ledger.json'), JSON.stringify({ ...ledger, runDir: dir }));
+    const v = await runVerify(dir, new Rpc({ cacheDir: join(ev, 'rpc-cache'), replay: true }));
+    expect(v.rows.find((x) => x.id === 'T4')!.observed).toBe('SKIPPED');
+    expect(v.ok).toBe(false);
+  });
+});

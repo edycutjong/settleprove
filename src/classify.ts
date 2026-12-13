@@ -20,7 +20,8 @@ export function quotaEvents(logs: RpcLog[], sponsor: string): QuotaReservedEvent
   for (const l of logs) {
     if (!sameAddr(l.address, sponsor) || l.topics[0]?.toLowerCase() !== QUOTA_RESERVED_TOPIC.toLowerCase() || l.topics.length !== 3) continue;
     const d = l.data.replace(/^0x/, '');
-    if (d.length !== 128) continue;
+    // same shape rule as malformedQuotaLogs (hex charset included), so a skipped log is always counted there
+    if (!/^[0-9a-fA-F]{128}$/.test(d) || !l.topics.every((t) => /^0x[0-9a-fA-F]{64}$/.test(t))) continue;
     out.push({
       sender: topicAddr(l.topics[1]!),
       nonce: BigInt(l.topics[2]!),
@@ -39,14 +40,14 @@ export function malformedQuotaLogs(logs: RpcLog[], sponsor: string): number {
   let n = 0;
   for (const l of logs) {
     if (!sameAddr(l.address, sponsor) || l.topics[0]?.toLowerCase() !== QUOTA_RESERVED_TOPIC.toLowerCase()) continue;
-    if (l.topics.length !== 3 || l.data.replace(/^0x/, '').length !== 128) n++;
+    if (l.topics.length !== 3 || !/^(0x)?[0-9a-fA-F]{128}$/.test(l.data) || !l.topics.every((t) => /^0x[0-9a-fA-F]{64}$/.test(t))) n++;
   }
   return n;
 }
 
 /** Receipt status as a quantity: 0x0 / 0x1 in any valid hex form; anything else is null (the row is not classified on it). */
-export function receiptStatus(raw: string): 0 | 1 | null {
-  if (!/^0x[0-9a-fA-F]+$/.test(raw)) return null;
+export function receiptStatus(raw: string | undefined | null): 0 | 1 | null {
+  if (typeof raw !== 'string' || !/^0x[0-9a-fA-F]+$/.test(raw)) return null;
   const v = BigInt(raw);
   return v === 1n ? 1 : v === 0n ? 0 : null;
 }
@@ -74,7 +75,7 @@ export function classifyTx(tx: RpcTx, receipt: RpcReceipt, block: number, ctx: C
   const notes: string[] = [];
   const price = effectivePrice(tx, receipt, ctx.baseFeePerGas);
   const statusQty = receiptStatus(receipt.status);
-  const status: 0 | 1 = statusQty ?? 0;
+  const status = statusQty; // null routes the row to UNRESOLVED below
   const gasUsed = big(receipt.gasUsed);
   let tier: TxRow['tier'] = 'VERIFIED';
   let priceTier: TxRow['tier'] = 'VERIFIED'; // applies only to rows whose verdict needs the price (approved sponsored txs)
@@ -189,7 +190,7 @@ export function unresolvedNoReceipt(tx: RpcTx, block: number): TxRow {
   return {
     kind: 'tx', hash: tx.hash, block, index: num(tx.transactionIndex), sender: tx.from.toLowerCase() as Hex, type: tx.type,
     payer: tx.payer ? (tx.payer.toLowerCase() as Hex) : null, to: tx.to ? (tx.to.toLowerCase() as Hex) : null, selector: selectorOf(tx.input), input: tx.input,
-    status: 0, gasLimit: big(tx.gas), maxFeePerGas: tx.maxFeePerGas !== undefined ? big(tx.maxFeePerGas) : null, gasUsed: 0n, effectiveGasPrice: 0n,
+    status: null, gasLimit: big(tx.gas), maxFeePerGas: tx.maxFeePerGas !== undefined ? big(tx.maxFeePerGas) : null, gasUsed: 0n, effectiveGasPrice: 0n,
     effectiveGasPriceSource: 'unavailable', feeObligationWei: null, reservedWei: null, remainingWei: null, verdict: 'UNRESOLVED', tier: 'UNOBSERVABLE',
     senderBalanceDeltaWei: null, senderChargeWei: null, feeFormula: null, notes: ['receipt missing'],
   };

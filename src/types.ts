@@ -78,7 +78,8 @@ export interface TxRow {
   to: Hex | null;
   selector: Hex | null;
   input: Hex;
-  status: 0 | 1;
+  /** receipt status; null when the receipt is missing or its status is not 0/1 (the row is then UNRESOLVED) */
+  status: 0 | 1 | null;
   gasLimit: bigint;
   maxFeePerGas: bigint | null;
   gasUsed: bigint;
@@ -92,6 +93,8 @@ export interface TxRow {
   tier: Tier;
   /** sender balance(N) - balance(N-1), null when unread */
   senderBalanceDeltaWei: bigint | null;
+  /** set by the sender balance equation: true closed, false open; absent when it was not attempted */
+  senderEquationClosed?: boolean;
   /** the sender's measured charge for sender-paid rows (declines, direct willPay) under the formula that closed */
   senderChargeWei: bigint | null;
   feeFormula: FeeFormula | null;

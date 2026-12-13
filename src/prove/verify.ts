@@ -81,6 +81,8 @@ export async function runVerify(dir: string, rpc: Rpc, sponsorOverride?: Hex): P
   const misses: string[] = [];
 
   const sent = ledger.sends.filter((s) => s.hash && (s.state === 'included' || s.state === 'not_included' || s.state === 'rejected'));
+  // a planned row the run skipped is still a row: it passes only if the frozen plan expected it could be skipped
+  const skipped = ledger.sends.filter((s) => s.state === 'skipped');
   const included = sent.filter((s) => s.state === 'included' && s.blockNumber !== undefined);
   const blocks = [...new Set(included.map((s) => s.blockNumber!))].sort((a, b) => a - b);
   const audit = blocks.length ? await runAudit({ chain: new Chain(rpc), sponsor, registry: REGISTRY_DEFAULT, blocks, concurrency: 2 }) : null;
@@ -138,6 +140,11 @@ export async function runVerify(dir: string, rpc: Rpc, sponsorOverride?: Hex): P
       ok = expected.includes('REJECTED_BEFORE_INCLUSION') && !systemic;
     }
     rows.push({ id: s.id, hash: s.hash, expected, observed, ok, identity, explorer: s.hash ? `${EXPLORER}${s.hash}` : null, notes });
+  }
+  for (const s of skipped) {
+    const f = frozen.get(s.id.replace("'", ''));
+    const expected = f?.expect ?? '(not in the frozen plan)';
+    rows.push({ id: s.id, hash: null, expected, observed: 'SKIPPED', ok: expected.split('|').map((x) => x.trim()).includes('SKIPPED'), identity: 'n/a', explorer: null, notes: [`skipped by the run: ${(s as { reason?: string }).reason ?? 'no reason recorded'}`] });
   }
   const bv = (audit?.blocks ?? []).map((b) => ({ block: b.block, verdict: b.verdict ?? 'n/a', basis: b.basis, budgetOk: b.budgetDeltas.every((d) => d.ok === true) }));
   // completeness: every frozen plan row has exactly one terminal ledger entry (a truncated ledger must not pass)

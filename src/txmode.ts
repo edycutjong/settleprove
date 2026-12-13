@@ -47,7 +47,10 @@ export const wrap = (text: string, indent: number, width = 100): string[] => {
 };
 
 /** One line that answers the three questions (who paid, quota debited, why) for a classified row. */
-export function answerLine(row: TxRow, sponsor: Hex): string {
+/** "settled" is said only when the block's vault charge was reconciled to the receipts (MATCHED). */
+const vaultSettled = (b: BlockRecord | null | undefined): boolean => !!b && b.basis === 'SETTLEMENT_RECONCILED' && b.verdict === 'MATCHED';
+
+export function answerLine(row: TxRow, sponsor: Hex, block?: BlockRecord | null): string {
   const P = addrShort(sponsor.toLowerCase());
   const S = addrShort(row.sender);
   switch (row.verdict) {
@@ -56,7 +59,8 @@ export function answerLine(row: TxRow, sponsor: Hex): string {
       const r = row.reservedWei ?? 0n;
       const o = row.feeObligationWei ?? 0n;
       const x = o > 0n ? ratio1dp(r, o) : null;
-      return `paid by the sponsor ${P} | quota debited ${groupWei(r)} wei${x ? ` (${x}x the ${groupWei(o)} wei that settled)` : ''} | ${row.verdict === 'SPONSORED_OK' ? 'approved, call succeeded' : 'approved, call reverted'}`;
+      const what = block === undefined || vaultSettled(block) ? 'that settled' : 'the receipt says the vault owes; vault settlement not reconciled';
+      return `paid by the sponsor ${P} | quota debited ${groupWei(r)} wei${x ? ` (${x}x the ${groupWei(o)} wei ${what})` : ''} | ${row.verdict === 'SPONSORED_OK' ? 'approved, call succeeded' : 'approved, call reverted'}`;
     }
     case 'DECLINED_SENDER_PAID':
       return declinePaymentProved(row)
@@ -82,7 +86,7 @@ export function explainRow(row: TxRow, block: BlockRecord, sponsorIn: Hex): stri
   const vault = block.basis === 'SETTLEMENT_RECONCILED' && block.verdict !== null && block.vaultBefore !== null && block.vaultAfter !== null
     ? `the sponsor's SponsorRegistry balance (lockedBalanceOf) read ${groupWei(block.vaultBefore)} wei at block ${block.block - 1} and ${groupWei(block.vaultAfter)} wei at block ${block.block}, so the block charged ${groupWei(block.chargedWei ?? 0n)} wei against ${groupWei(block.owedWei)} wei owed by its sponsored txs: block verdict ${block.verdict}${block.verdict === 'MATCHED' ? ' (the vault paid exactly what the receipts say it owed, no registry write seen in the block)' : block.verdict === 'NOT_RECONCILABLE' ? ` (another tx in the block may write the vault: ${block.writeCandidates.map((w) => short(w.hash)).join(', ')})` : ''}.`
     : `block ${block.block} basis is ${block.basis}; the vault side could not be reconciled (${block.vaultBefore === null || block.vaultAfter === null ? 'state at N-1 or N was not readable' : 'fee price unavailable'}), so only the receipt-side numbers above are claimed.`;
-  const position = `Tx ${short(row.hash)} is a type ${row.type} transaction from ${S}, included in block ${row.block} at index ${row.index} with receipt status ${row.status}${row.status === 1 ? ' (success)' : ' (reverted)'}.`;
+  const position = `Tx ${short(row.hash)} is a type ${row.type} transaction from ${S}, included in block ${row.block} at index ${row.index} with ${row.status === null ? 'no readable receipt status' : `receipt status ${row.status}${row.status === 1 ? ' (success)' : ' (reverted)'}`}.`;
   out.push(position);
   switch (row.verdict) {
     case 'SPONSORED_OK':
@@ -91,11 +95,13 @@ export function explainRow(row: TxRow, block: BlockRecord, sponsorIn: Hex): stri
       const r = row.reservedWei ?? 0n;
       const cap = row.maxFeePerGas !== null ? row.gasLimit * row.maxFeePerGas : null;
       const x = row.feeObligationWei !== null && o > 0n ? ratio1dp(r, o) : null;
-      out.push(`Who paid: the sponsor ${P} is the fee payer (the tx's payer field names it and a QuotaReserved log from it carries this sender and nonce)${row.verdict === 'APPROVED_TARGET_REVERTED' ? '. The target call reverted, but the sponsor had approved the tx, so it still reserved quota and the vault still owes the fee' : ''}.`
-        + (row.senderBalanceDeltaWei !== null ? ` The sender ${S} paid no fee: its native balance moved ${groupWei(row.senderBalanceDeltaWei)} wei across the block.` : ' The sender\'s native balance was not readable, so "the sender paid nothing" is not claimed.'));
+      out.push(`Who paid: the sponsor ${P} is the fee payer (the tx's payer field names it and a QuotaReserved log from it carries this sender and nonce)${row.verdict === 'APPROVED_TARGET_REVERTED' ? `. The target call reverted, but the sponsor had approved the tx, so it still reserved quota${row.feeObligationWei !== null ? ' and the vault still owes the fee' : ''}` : ''}.`
+        + (row.senderBalanceDeltaWei !== null && row.senderEquationClosed === true ? ` The sender ${S} paid no fee: its native balance moved ${groupWei(row.senderBalanceDeltaWei)} wei across the block.`
+          : row.senderBalanceDeltaWei !== null ? ` The sender's native balance moved ${groupWei(row.senderBalanceDeltaWei)} wei across the block, but its balance equation does not close, so "the sender paid nothing" is not claimed.`
+          : ' The sender\'s native balance was not readable, so "the sender paid nothing" is not claimed.'));
       out.push(`Quota debited: ${groupWei(r)} wei, the reservation (QuotaReserved.reservedWei)${cap !== null ? `; gasLimit ${row.gasLimit} x maxFeePerGas ${groupWei(row.maxFeePerGas ?? 0n)} wei = ${groupWei(cap)} wei, ${cap === r ? 'which equals the reservation' : 'which does NOT equal the reservation'}` : ''}. ${budgetRead}`);
       if (row.feeObligationWei === null || row.effectiveGasPriceSource === 'unavailable') out.push(`Fee obligation: not established (effective gas price ${row.effectiveGasPriceSource}), so no settlement amount and no reserved-vs-settled gap is claimed.`);
-      else out.push(`Fee obligation: gasUsed ${row.gasUsed} x effectiveGasPrice ${groupWei(row.effectiveGasPrice)} wei (${row.effectiveGasPriceSource}) = ${groupWei(o)} wei, so ${x !== null ? `${x}x` : 'n/a'} as much quota was debited as the vault was charged. Only the obligation leaves the vault; the quota is debited the reservation (the ${groupWei(r > o ? r - o : 0n)} wei difference is not credited back by block ${row.block}).`);
+      else out.push(`Fee obligation: gasUsed ${row.gasUsed} x effectiveGasPrice ${groupWei(row.effectiveGasPrice)} wei (${row.effectiveGasPriceSource}) = ${groupWei(o)} wei, so ${x !== null ? `${x}x` : 'n/a'} as much quota was debited as ${vaultSettled(block) ? 'the vault was charged' : 'the receipt says the vault owes (the vault charge for this block is not reconciled, see Vault)'}. Only the obligation leaves the vault; the quota is debited the reservation (the ${groupWei(r > o ? r - o : 0n)} wei difference is not credited back by block ${row.block}).`);
       out.push(`Vault: ${vault}`);
       break;
     }
@@ -209,6 +215,8 @@ export async function runTxAudit(p: { rpc: Rpc; hashes: Hex[]; sponsor?: Hex; re
     a.paragraph = explainRow(row, blk, a.sponsor!);
     if (row.verdict === 'UNRESOLVED') a.reasons.push('UNRESOLVED: who paid could not be established');
     if (row.verdict === 'DECLINED_SENDER_PAID' && !declinePaymentProved(row)) a.reasons.push('declined, but the sender payment is not established (balance equation open or unread)');
+    if (blk.verdict === 'NOT_RECONCILABLE') a.reasons.push(`block ${blk.block} is NOT_RECONCILABLE (another tx may write the vault), so the vault side of this answer is not confirmed`);
+    else if (blk.basis !== 'SETTLEMENT_RECONCILED' && (row.verdict === 'SPONSORED_OK' || row.verdict === 'APPROVED_TARGET_REVERTED')) a.reasons.push(`block ${blk.block} basis ${blk.basis}: the vault charge was not reconciled`);
     if (blk.verdict === 'UNEXPLAINED') a.reasons.push(`block ${blk.block} is UNEXPLAINED (vault residual ${groupWei(blk.residualWei ?? 0n)} wei, unconfirmed: run scripts/recompute-block.mjs)`);
     const bd = blk.budgetDeltas.find((d) => sameAddr(d.sender, row.sender));
     if (bd && bd.ok === false) a.reasons.push(`budget-book mismatch for the sender in this block${blk.sponsorAdminTx ? ' (the sponsor also received an admin call in this block, which may have changed the budget)' : ''}`);
@@ -226,7 +234,7 @@ export function renderTxAudit(a: TxAudit): string[] {
   if (a.row && a.block) {
     o.push(`  position   block ${a.row.block} index ${a.row.index}  type ${a.row.type}  status ${a.row.status}  sponsor ${addrShort(a.sponsor!)} (${a.sponsorSource})`);
     o.push(`  verdict    ${a.row.verdict}  tier ${a.row.tier}  |  block ${a.block.block}: ${a.block.verdict ?? a.block.basis}`);
-    o.push(...wrap(`answer     ${answerLine(a.row, a.sponsor!)}`, 2).map((l, i) => (i === 0 ? l : `  ${' '.repeat(11)}${l.trimStart()}`)));
+    o.push(...wrap(`answer     ${answerLine(a.row, a.sponsor!, a.block)}`, 2).map((l, i) => (i === 0 ? l : `  ${' '.repeat(11)}${l.trimStart()}`)));
     o.push('');
     for (const line of a.paragraph) o.push(...wrap(line, 2));
   } else {

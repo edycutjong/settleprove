@@ -86,7 +86,7 @@ async function succeeds(rpc: Rpc, body: Record<string, unknown>, block: string):
 /** Execution failures as Atlantic reports them (measured 2026-12-13 with eth_call + payer on run(1)):
  *  too little gas -> -32015 "The execution has run out of gas."; a revert -> 3 "execution reverted". */
 export const isExecutionFailure = (e: RpcError): boolean =>
-  e.code === 3 || e.code === -32015 || /execution reverted|run out of gas|out of gas/i.test(e.message);
+  e.code === 3 || e.code === -32015 || (e.code === -32000 && /execution reverted|out of gas/i.test(e.message));
 
 /** Smallest gas at which the call succeeds, or null when it fails even at `hi` (it reverts regardless of gas). */
 export async function bisectMinGas(rpc: Rpc, spec: CallSpec, sponsor: Hex, maxFee: bigint, block: string, lo = 21_000n, hi = 300_000n): Promise<{ gas: bigint; probes: number } | null> {
@@ -144,7 +144,8 @@ export async function computeSize(rpc: Rpc, inp: SizeInput): Promise<SizePlan> {
   const head = Number(BigInt(await rpc.call<string>('eth_blockNumber', [], { unpinned: true })));
   const block = `0x${head.toString(16)}`;
   const hdr = await rpc.call<{ baseFeePerGas?: string }>('eth_getBlockByNumber', [block, false]);
-  const baseFee = big(hdr?.baseFeePerGas);
+  if (!hdr?.baseFeePerGas) throw new Error(`block ${block} has no baseFeePerGas: cannot size a fee cap (a missing base fee is never read as 0)`);
+  const baseFee = big(hdr.baseFeePerGas);
   const gasPrice = big(await rpc.call<string>('eth_gasPrice', [], { unpinned: true }));
   const rd = async (sel: Hex, arg?: Hex): Promise<bigint> => big(await rpc.call<string>('eth_call', [{ to: inp.sponsor, data: `${sel}${arg ? pad32(arg) : ''}` }, block]));
   const maxGasLimitPerTx = await rd(SELECTORS.maxGasLimitPerTx);

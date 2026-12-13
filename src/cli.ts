@@ -125,6 +125,9 @@ async function cmdAudit(argv: string[]): Promise<number> {
   }
   // a budget mismatch next to a sponsor admin call is still a finding (it may be the admin's change; `audit --tx` agrees)
   if (s.discrepancies.unexplainedBlocks > 0 || s.discrepancies.budgetRows > 0 || s.adminBlockBudgetRows > 0) return 1;
+  // exit 0 means the clean statement holds: any blocker (NOT_RECONCILABLE, unreadable vault or budget, UNRESOLVED row)
+  // is a finding; only an empty range (NO_ACTIVITY, nothing claimed) exits 0 without it
+  if (res.blocks.length > 0 && !s.cleanStatement) return 1;
   if (v.strict && s.discrepancies.docVsChainRows > 0) return 1;
   return 0;
 }

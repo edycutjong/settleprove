@@ -134,7 +134,7 @@ What the two real ranges say (`evidence/audit-pinned-window.txt`, `evidence/audi
 
 | metric | value |
 |---|---|
-| Tests | 159 passing across 11 files (`npm test`; output in `evidence/test-run.txt`); CI runs them plus the offline reproduce on Node 22 and 24 |
+| Tests | 165 passing across 11 files (`npm test`; output in `evidence/test-run.txt`); CI runs them plus the offline reproduce on Node 22 and 24 |
 | Offline reproduction | `scripts/reproduce.sh offline`: every committed output re-rendered from `evidence/rpc-cache` and compared byte for byte, 7 comparisons, all `IDENTICAL` (`evidence/reproduce-offline.txt`; an earlier network-blocked run is in `evidence/replay-cmp.txt`) |
 | Independent recompute | `scripts/recompute-block.mjs` recomputes sampled blocks from raw RPC without the engine (`evidence/recompute-check-*.txt`) |
 | Codec anchors | EIP test vector plus 7 real Atlantic hashes, `cast` agrees 7/7 |
@@ -208,7 +208,7 @@ Install from GitHub: `npm install github:edycutjong/settleprove` (its `prepare` 
 ## 🧪 Testing & CI
 
 ```bash
-npm test                 # builds, then vitest: 159 tests, offline
+npm test                 # builds, then vitest: 165 tests, offline
 npm run typecheck
 scripts/reproduce.sh offline
 ```
